@@ -29,7 +29,7 @@ namespace mist {
 		attachment.format = VulkanHelper::GetVkFormat(textureProperties.textureFormat);
 		attachment.samples = VK_SAMPLE_COUNT_1_BIT;
 		attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-		attachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+		attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
 		attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 		attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
 		attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -38,14 +38,17 @@ namespace mist {
 		return attachment;
 	}
 
-	void CreateRenderpass(const VkDevice device, const VkAllocationCallbacks* allocationCallbacks, const FramebufferProperties& properties, uint32_t& colorAttachmentCount, VkRenderPass& renderPass) {
+	void VulkanRenderData::CreateRenderpass(const FramebufferProperties& properties) {
+		VulkanContext& context = VulkanContext::GetContext();
+		
 		if (renderPass != VK_NULL_HANDLE)
-			vkDestroyRenderPass(device, renderPass, allocationCallbacks);
+			vkDestroyRenderPass(context.GetDevice(), renderPass, context.GetAllocationCallbacks());
 		
 		std::vector<VkAttachmentDescription> attachments;
 		std::vector<VkAttachmentReference> colorAttachmentRefs;
+		std::vector<VkAttachmentReference> depthAttachmentRefs;
 		
-		VkAttachmentReference depthAttachmentRef {};
+		depthAttachmentIndex = -1;
 		bool hasDepthAttachment = false;
 
 		for (size_t i = 0; i < properties.attachments.size(); ++i) {
@@ -54,11 +57,12 @@ namespace mist {
 
 			VkAttachmentReference ref {};
 			ref.attachment = static_cast<uint32_t>(i);
-			ref.layout = VulkanHelper::GetVkAttachmentDescriptionLayout(properties.type, properties.attachments[i].textureFormat);
-			
 			if (VulkanHelper::IsDepthFormat(properties.attachments[i].textureFormat)) {
-				depthAttachmentRef.attachment = ref.attachment;
-				depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+				if (depthAttachmentIndex == -1)
+					depthAttachmentIndex = i;
+
+				ref.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+				depthAttachmentRefs.push_back(ref);
 				hasDepthAttachment = true;
 			} else {
 				ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -72,7 +76,7 @@ namespace mist {
 		subpassInfo.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 		subpassInfo.colorAttachmentCount = colorAttachmentCount;
 		subpassInfo.pColorAttachments = colorAttachmentRefs.data();
-		subpassInfo.pDepthStencilAttachment = hasDepthAttachment ? &depthAttachmentRef : nullptr;
+		subpassInfo.pDepthStencilAttachment = hasDepthAttachment ? &depthAttachmentRefs[0] : nullptr;	// Just uses first in this case
 
 		VkSubpassDependency dependency {};
 		dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
@@ -91,7 +95,7 @@ namespace mist {
 		renderpassInfo.dependencyCount = 1;
 		renderpassInfo.pDependencies = &dependency;
 
-		CheckVkResult(vkCreateRenderPass(device, &renderpassInfo, allocationCallbacks, &renderPass));
+		CheckVkResult(vkCreateRenderPass(context.GetDevice(), &renderpassInfo, context.GetAllocationCallbacks(), &renderPass));
 	}
 
 	void VulkanRenderData::ClearAndResizeFramebufferAttachments(const uint32_t count) {
@@ -111,21 +115,6 @@ namespace mist {
 			vkDestroyFramebuffer(context.GetDevice(), framebuffer, context.GetAllocationCallbacks());
 		framebuffers.clear();
 		framebuffers.resize(count);
-	}
-
-	void FramebufferAttachment::Cleanup() {
-		VulkanContext& context = VulkanContext::GetContext();
-		
-		if (view != VK_NULL_HANDLE) {
-			vkDestroyImageView(context.GetDevice(), view, context.GetAllocationCallbacks());
-			view = VK_NULL_HANDLE;
-		}
-
-		if (image != VK_NULL_HANDLE) {
-			vmaDestroyImage(context.GetAllocator(), image, imageAlloc);
-			image = VK_NULL_HANDLE;
-			imageAlloc = VK_NULL_HANDLE;
-		}
 	}
 	
 	VulkanRenderData::VulkanRenderData(const uint8_t ID) : RenderData(ID) {}
@@ -170,6 +159,10 @@ namespace mist {
 		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[0].textureFormat);
 	}
 
+	VkImageLayout VulkanRenderData::GetFramebufferImageLayout(const size_t attachmentIndex) {
+		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[attachmentIndex].textureFormat);
+	}
+
 	void VulkanRenderData::CreateRenderData(FramebufferProperties& properties) {
 		VulkanContext& context = VulkanContext::GetContext();
 		framebufferProperties = properties;
@@ -183,55 +176,26 @@ namespace mist {
 			CreateFramebuffers(properties);
 			break;
 		}
+
+		// Transitions all depth attachments to correct layout immediately
+		if (depthAttachmentIndex != -1) {
+			VulkanContext& context = VulkanContext::GetContext();
+			context.BeginSingleTimeCommands();
+			VkCommandBuffer cmd = context.GetTempCommandBuffer();
+			for (auto& attachments : framebufferAttachments) {
+				attachments[depthAttachmentIndex].image->TransitionLayout(cmd, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+			}
+			context.EndSingleTimeCommands();
+		}
 	}
 
 	void VulkanRenderData::CreateAttachmentImage(const FramebufferProperties& properties, const TextureFormat& attachmentFormat, const size_t imageIndex, const size_t attachmentIndex) {
 		VulkanContext& context = VulkanContext::GetContext();
-		bool isDepthStencilFormat = VulkanHelper::IsDepthStencilFormat(attachmentFormat);
 		bool isDepthFormat = VulkanHelper::IsDepthFormat(attachmentFormat);
 
-		VkImageCreateInfo imageInfo {};
-		imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-		imageInfo.imageType = VK_IMAGE_TYPE_2D;
-		imageInfo.extent.width = properties.width;
-		imageInfo.extent.height = properties.height;
-		imageInfo.extent.depth = 1;
-		imageInfo.mipLevels = 1;
-		imageInfo.arrayLayers = 1;
-		imageInfo.format = VulkanHelper::GetVkFormat(attachmentFormat);
-		imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-		imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		imageInfo.usage = isDepthFormat ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-		imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-		imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-		imageInfo.flags = 0;
+		VkImageUsageFlags usage = isDepthFormat ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-		VmaAllocationCreateInfo imageAllocInfo {};
-		imageAllocInfo.usage = VMA_MEMORY_USAGE_GPU_ONLY;
-
-		framebufferAttachments[imageIndex][attachmentIndex] = {};
-		CheckVkResult(vmaCreateImage(context.GetAllocator(), &imageInfo, &imageAllocInfo, &framebufferAttachments[imageIndex][attachmentIndex].image, &framebufferAttachments[imageIndex][attachmentIndex].imageAlloc, nullptr));
-
-		VkImageViewCreateInfo imageViewInfo {};
-		imageViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-		imageViewInfo.image = framebufferAttachments[imageIndex][attachmentIndex].image;
-		imageViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-		imageViewInfo.format = VulkanHelper::GetVkFormat(attachmentFormat);
-		imageViewInfo.subresourceRange.baseMipLevel = 0;
-		imageViewInfo.subresourceRange.levelCount = 1;
-		imageViewInfo.subresourceRange.baseArrayLayer = 0;
-		imageViewInfo.subresourceRange.layerCount = 1;
-
-		if (isDepthStencilFormat) {
-			imageViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
-		} else if (isDepthFormat) {
-			imageViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-		} else {
-			imageViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-		}
-
-		CheckVkResult(vkCreateImageView(context.GetDevice(), &imageViewInfo, context.GetAllocationCallbacks(), &framebufferAttachments[imageIndex][attachmentIndex].view));
-
+		framebufferAttachments[imageIndex][attachmentIndex].image = std::make_shared<VulkanImage>(properties.width, properties.height, attachmentFormat, usage);
 		framebufferAttachments[imageIndex][attachmentIndex].isDepth = isDepthFormat;
 	}
 
@@ -262,14 +226,14 @@ namespace mist {
 			}
 		}
 
-		CreateRenderpass(context.GetDevice(), context.GetAllocationCallbacks(), properties, colorAttachmentCount, renderPass);
+		CreateRenderpass(properties);
 
 		ClearAndResizeFramebuffers(context.GetSwapchainImageCount());
 		for (size_t i = 0; i < context.GetSwapchainImageCount(); ++i) {
 			std::vector<VkImageView> attachments { context.GetSwapchainImageView(i) };
 
 			for (FramebufferAttachment& attachment : framebufferAttachments[i]) {
-				attachments.push_back(attachment.view);
+				attachments.push_back(attachment.image->GetImageView());
 			}
 
 			VkFramebufferCreateInfo framebufferInfo {};
@@ -283,31 +247,38 @@ namespace mist {
 			
 			CheckVkResult(vkCreateFramebuffer(context.GetDevice(), &framebufferInfo, context.GetAllocationCallbacks(), &framebuffers[i]));
 		}
+
+		context.BeginSingleTimeCommands();
+		VkCommandBuffer cmd = context.GetTempCommandBuffer();
+		for (size_t i = 0; i < context.GetSwapchainImageCount(); ++i) {
+			for (FramebufferAttachment& attachment : framebufferAttachments[i]) {
+				VkImageLayout targetLayout = attachment.isDepth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+				attachment.image->TransitionLayout(cmd, targetLayout);
+			}
+		}
+		context.EndSingleTimeCommands();
 	}
 
 	void VulkanRenderData::CreateFramebuffers(const FramebufferProperties& properties) {
 		MIST_ASSERT(properties.type != FramebufferType::SWAPCHAIN, "Trying to create swapchain buffer as an offscreen framebuffer");
 		VulkanContext& context = VulkanContext::GetContext();
-		uint32_t framebufferCount = 1;
+		uint32_t framebufferCount = context.GetSwapchainImageCount();
 		
 		ClearAndResizeFramebufferAttachments(framebufferCount);
 		for (size_t imageIndex = 0; imageIndex < framebufferCount; ++imageIndex) {
 			framebufferAttachments[imageIndex].resize(properties.attachments.size());
-			size_t attachmentIndex = 0;
 			for (size_t i = 0; i < properties.attachments.size(); ++i) {
-				CreateAttachmentImage(properties, properties.attachments[i].textureFormat, imageIndex, attachmentIndex);
-				attachmentIndex++;
+				CreateAttachmentImage(properties, properties.attachments[i].textureFormat, imageIndex, i);
 			}
 		}
 
-		CreateRenderpass(context.GetDevice(), context.GetAllocationCallbacks(), properties, colorAttachmentCount, renderPass);
+		CreateRenderpass(properties);
 
-		ClearAndResizeFramebuffers(framebufferCount);		
+		ClearAndResizeFramebuffers(framebufferCount);
 		for (size_t i = 0; i < framebufferCount; ++i) {
 			std::vector<VkImageView> attachments;
-
 			for (FramebufferAttachment& attachment : framebufferAttachments[i]) {
-				attachments.push_back(attachment.view);
+				attachments.push_back(attachment.image->GetImageView());
 			}
 
 			VkFramebufferCreateInfo framebufferInfo {};
@@ -321,6 +292,16 @@ namespace mist {
 			
 			CheckVkResult(vkCreateFramebuffer(context.GetDevice(), &framebufferInfo, context.GetAllocationCallbacks(), &framebuffers[i]));
 		}
+
+		context.BeginSingleTimeCommands();
+		VkCommandBuffer cmd = context.GetTempCommandBuffer();
+		for (size_t i = 0; i < framebufferCount; ++i) {
+			for (size_t j = 0; j < framebufferAttachments[i].size(); ++j) {
+				VkImageLayout targetLayout = framebufferAttachments[i][j].isDepth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+				framebufferAttachments[i][j].image->TransitionLayout(cmd, targetLayout);
+			}
+		}
+		context.EndSingleTimeCommands();
 	}
 
 	void VulkanRenderData::SetViewportAndScissor(const uint32_t width, const uint32_t height) {

@@ -62,13 +62,14 @@ namespace mist {
 		inline const VkCommandBuffer GetTempCommandBuffer() const { return tempCommandBuffer; }
 		inline const VkAllocationCallbacks* GetAllocationCallbacks() const { return allocationCallbacks; }
 		inline const VkSwapchainKHR GetSwapchain() const { return swapchain; }
-		inline const uint32_t GetCurrentFrameIndex() const { return currentFrame; }
+		inline const uint8_t GetCurrentFrameIndex() const { return currentFrame; }
+		inline const uint32_t GetCurrentImageIndex() const { return imageIndex; }
 		inline const VkCommandBuffer GetCommandBuffer(uint32_t index) const { return commandBuffers[index]; }
 		inline const VkCommandBuffer GetCurrentFrameCommandBuffer() const { return commandBuffers[currentFrame]; }
 		inline const uint32_t GetSwapchainImageCount() const { return static_cast<uint32_t>(swapchainImageViews.size()); }
 		inline const VkImageView GetSwapchainImageView(const uint8_t index) const { return swapchainImageViews[index]; }
 
-		const int MAX_FRAMES_IN_FLIGHT = 3;
+		const uint8_t MAX_FRAMES_IN_FLIGHT = 3;
 	private:
         VulkanContext() {}
         ~VulkanContext() {}
@@ -84,10 +85,9 @@ namespace mist {
 		void CreateFrameDatas();
 		void CreateCommandPool();
 		void AllocateCommandBuffers();
-		void CreateDescriptorPool();
 
 		uint8_t GetNewRenderDataID();
-		uint32_t currentFrame = 0;
+		uint8_t currentFrame = 0;
 		uint32_t imageIndex = 0;
 
 		VkInstance instance = VK_NULL_HANDLE;

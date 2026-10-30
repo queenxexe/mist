@@ -45,17 +45,17 @@ namespace mist {
 	}
 
 	uint32_t VulkanContext::FindMemoryType(uint32_t typeFiler, VkMemoryPropertyFlags flags) {
-        VkPhysicalDeviceMemoryProperties properties;
-        vkGetPhysicalDeviceMemoryProperties(physicalDevice, &properties);
+		VkPhysicalDeviceMemoryProperties properties;
+		vkGetPhysicalDeviceMemoryProperties(physicalDevice, &properties);
 
-        for (uint32_t i = 0; i < properties.memoryTypeCount; i++) {
-            if (typeFiler & (1 << i) && (properties.memoryTypes[i].propertyFlags & flags) == flags)
-                return i;
-        }
+		for (uint32_t i = 0; i < properties.memoryTypeCount; i++) {
+			if (typeFiler & (1 << i) && (properties.memoryTypes[i].propertyFlags & flags) == flags)
+				return i;
+		}
 
-        MIST_ERROR("Failed to find suitable memory type");
-        return 0;
-    }
+		MIST_ERROR("Failed to find suitable memory type");
+		return 0;
+	}
 
 	std::vector<VkSurfaceFormatKHR> QuerySwapchainFormats(const VkPhysicalDevice physicalDevice, const VkSurfaceKHR surface) {
 		uint32_t count;
@@ -187,13 +187,13 @@ namespace mist {
 		VkDebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCI = {};
 		debugUtilsMessengerCI.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
 		debugUtilsMessengerCI.messageSeverity =
-		    VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT |
-		    VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
-		    VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT;
+			VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT |
+			VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
+			VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT;
 		debugUtilsMessengerCI.messageType =
-		    VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
-		    VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
-		    VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+			VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+			VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
+			VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
 		debugUtilsMessengerCI.pfnUserCallback = DebugUtilsMessengerCallback;
 		debugUtilsMessengerCI.pUserData = nullptr;
 
@@ -251,6 +251,18 @@ namespace mist {
 		VkPhysicalDeviceFeatures deviceFeatures{};
 		vkGetPhysicalDeviceFeatures(physicalDevice, &deviceFeatures);
 
+		// Added vk12 features for access to extensions such as GL_EXT_shader_explicit_arithmetic_types
+		// these features SHOULD be available in more recent versions of vulkan
+		VkPhysicalDeviceVulkan12Features vk12Features{};
+		vk12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+		vk12Features.storageBuffer8BitAccess = VK_TRUE;
+
+		VkPhysicalDeviceFeatures2 requestedFeatures{};
+		requestedFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		requestedFeatures.pNext = &vk12Features;
+		vkGetPhysicalDeviceFeatures2(physicalDevice, &requestedFeatures);
+		MIST_ASSERT(vk12Features.storageBuffer8BitAccess == VK_TRUE, "System doesnt support requested features.");
+
 		VkDeviceCreateInfo deviceCreateInfo{};
 		deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 		deviceCreateInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
@@ -258,6 +270,7 @@ namespace mist {
 		deviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
 		deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions.data();
 		deviceCreateInfo.pEnabledFeatures = &deviceFeatures;
+		deviceCreateInfo.pNext = &vk12Features;
 		CheckVkResult(vkCreateDevice(physicalDevice, &deviceCreateInfo, allocationCallbacks, &device));
 		vkGetDeviceQueue(device, indicies.graphicsFamily.value(), 0, &graphicsQueue);
 		vkGetDeviceQueue(device, indicies.presentFamily.value(), 0, &presentQueue);
@@ -565,10 +578,7 @@ namespace mist {
 	}
 
 	void VulkanContext::BeginRenderPass(const uint8_t renderDataID) {
-		std::shared_ptr<VulkanRenderData> data = renderDatas[renderDataID]; 
-		uint32_t index = imageIndex;
-		if (data->GetProperties().type != FramebufferType::SWAPCHAIN)
-			index = 0;
+		std::shared_ptr<VulkanRenderData> data = renderDatas[renderDataID];
 
 		glm::vec4 color = Application::Get().GetRenderAPI()->GetClearColor();
 		VkClearValue clearColor {};
@@ -580,13 +590,13 @@ namespace mist {
 		if (data->GetProperties().type == FramebufferType::SWAPCHAIN)
 			clearValues.push_back(clearColor);	// Swapchain image
 			
-		for (FramebufferAttachment& attachment : data->framebufferAttachments[index])
+		for (FramebufferAttachment& attachment : data->framebufferAttachments[imageIndex])
 			clearValues.push_back(attachment.isDepth ? depthValue : clearColor); 
 			
 		VkRenderPassBeginInfo renderPassInfo {};
 		renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 		renderPassInfo.renderPass = data->renderPass;
-		renderPassInfo.framebuffer = data->framebuffers[index];
+		renderPassInfo.framebuffer = data->framebuffers[imageIndex];
 		renderPassInfo.renderArea.offset = { 0, 0 };
 		renderPassInfo.renderArea.extent = data->scissor.extent;
 		renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());

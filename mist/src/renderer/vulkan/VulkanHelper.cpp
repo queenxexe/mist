@@ -173,12 +173,17 @@ namespace mist {
 	}
 
 	VkImageLayout VulkanHelper::GetVkAttachmentDescriptionFinalLayout(const FramebufferType type, const size_t attachmentIndex, const TextureFormat& format) {
-		if (VulkanHelper::IsDepthFormat(format)) {
-			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-		}
+		bool isDepth = VulkanHelper::IsDepthFormat(format);
+		
+		if (isDepth) {
+			if (type == FramebufferType::SWAPCHAIN)
+				return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-		if (type == FramebufferType::SWAPCHAIN && attachmentIndex == 0)
-			return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+			return VulkanHelper::IsDepthStencilFormat(format) ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
+		}
+		
+		if (type == FramebufferType::SWAPCHAIN)
+			return attachmentIndex == 0 ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 		
 		return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 	}
