@@ -123,30 +123,31 @@ namespace mist {
 		buffer.SetData(size, indices.data(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 	}
 	
-	UniformBuffer::UniformBuffer() {}
+	GPUBuffer::GPUBuffer() {}
 	
-	UniformBuffer::UniformBuffer(const uint32_t size, const void* data) {
+	GPUBuffer::GPUBuffer(const uint32_t size, const void* data){
 		SetData(size, data);
 	}
 	
-	UniformBuffer::~UniformBuffer() {}
+	GPUBuffer::~GPUBuffer() {}
 	
-	UniformBuffer::UniformBuffer(UniformBuffer&& other) noexcept : buffer(std::move(other.buffer)), mappedData(other.mappedData) {
+	GPUBuffer::GPUBuffer(GPUBuffer&& other) noexcept : buffer(std::move(other.buffer)), mappedData(other.mappedData), usage(other.usage) {
 		other.mappedData = nullptr;
 	}
 	
-	UniformBuffer& UniformBuffer::operator=(UniformBuffer&& other) noexcept {
+	GPUBuffer& GPUBuffer::operator=(GPUBuffer&& other) noexcept {
 		if (this != &other) {
 			this->Clear();
 			this->buffer = std::move(other.buffer);
 			this->mappedData = other.mappedData;
+			this->usage = other.usage;
 			other.mappedData = nullptr;
 		}
 		
 		return *this;
 	}
 
-	bool UniformBuffer::SetData(const uint32_t size, const void* data) {
+	bool GPUBuffer::SetData(const uint32_t size, const void* data) {
 		MIST_ASSERT(size != 0, "Trying to set uniform buffer data with a size of 0");
 		MIST_ASSERT(data != nullptr, "Trying to set uniform buffer data with data that is a nullptr");
 
@@ -156,7 +157,7 @@ namespace mist {
 		if (buffer.size != size) {
 			Clear();
 			VmaAllocationInfo info {};
-			buffer.Create(size, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VMA_MEMORY_USAGE_CPU_TO_GPU, VMA_ALLOCATION_CREATE_MAPPED_BIT, info);
+			buffer.Create(size, usage, VMA_MEMORY_USAGE_CPU_TO_GPU, VMA_ALLOCATION_CREATE_MAPPED_BIT, info);
 			mappedData = info.pMappedData;
 			recreated = true;
 		}
@@ -166,7 +167,7 @@ namespace mist {
 		return recreated;
 	}
 
-	void UniformBuffer::Clear() {
+	void GPUBuffer::Clear() {
 		VulkanContext& context = VulkanContext::GetContext();
 
 		if (buffer.buffer != VK_NULL_HANDLE) {

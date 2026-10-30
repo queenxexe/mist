@@ -52,6 +52,13 @@ namespace mist {
 		return projectionMatrix * GetViewMatrix();
 	}
 
+	glm::vec2 Camera::GetDepthParams() const {
+		return glm::vec2(
+			(nearPlane - farPlane) / (farPlane * nearPlane),
+			1.0f / nearPlane
+		);
+	}
+
 	void Camera::SetViewportSize(float _width, float _height) {
 		width = _width;
 		height = _height;

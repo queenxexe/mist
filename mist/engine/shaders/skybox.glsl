@@ -37,7 +37,7 @@ vec2 directionToEquirectangularUV(vec3 dir) {
 }
 
 void main() {
-    mat4 inverseVP = inverse(cameraData.ViewProjectionMatrix);
+    mat4 inverseVP = IVPMatrix;
     vec2 ndc = uv * 2.0 - 1.0;
 
     vec4 nearPoint = inverseVP * vec4(ndc, 0.0, 1.0);

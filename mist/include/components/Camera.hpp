@@ -17,18 +17,19 @@ namespace mist {
 		glm::mat4 GetProjectionMatrix() const;
 		glm::mat4 GetViewMatrix() const;
 		glm::mat4 GetViewProjectionMatrix() const;
+		glm::vec2 GetDepthParams() const;
 		
-		ProjectionType GetProjectionType() const { return type; }
+		inline ProjectionType GetProjectionType() const { return type; }
 		void SetProjectionType(ProjectionType value) { type = value; RecreateCamera(); };
 
 		void SetViewportSize(float width, float height);
 		void SetNearPlane(float newNearPlane) { nearPlane = newNearPlane; RecreateCamera(); }
 		void SetFarPlane(float newFarPlane) { farPlane = newFarPlane; RecreateCamera(); }
 
-		float GetCameraWidth() const { return width; }
-		float GetCameraHeight() const { return height; }
-		float GetNearPlane() const { return nearPlane; }
-		float GetFarPlane() const { return farPlane; }
+		inline float GetCameraWidth() const { return width; }
+		inline float GetCameraHeight() const { return height; }
+		inline float GetNearPlane() const { return nearPlane; }
+		inline float GetFarPlane() const { return farPlane; }
 
 		inline void SetTransform(Transform& value) { transformComponent = value; }
 		inline Transform& GetTransform() const { return transformComponent; }

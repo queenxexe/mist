@@ -32,6 +32,7 @@ namespace mist {
 
 		virtual void SetTexture(const uint8_t renderDataID, const std::string& name, const std::shared_ptr<Image>& texture) = 0;
 		virtual void SetUniformData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
+		virtual void SetStorageData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
 		virtual void SetPushConstant(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
 	protected:
 		ShaderRef shader;

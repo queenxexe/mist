@@ -87,9 +87,11 @@ namespace mist {
 	// These are default types used for reflection of shaders
 
 	struct UBOCameraData {
-		glm::mat4 ViewProjectionMatrix;
+		glm::mat4 ViewMatrix;
+		glm::mat4 ProjectionMatrix;
 		glm::vec3 CameraPosition;
 		float pad1;
+		glm::vec2 depthParams;
 	};
 
 	// vec3 in shader is actually 16bytes rather than 12 which means padding is required

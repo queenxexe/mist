@@ -3,6 +3,7 @@
 #include "Log.hpp"
 #include "renderer/vulkan/VulkanContext.hpp"
 #include "renderer/vulkan/VulkanImage.hpp"
+#include "renderer/vulkan/VulkanHelper.hpp"
 #include "VulkanDebug.hpp"
 #include "Application.hpp"
 #include "ResourceManagerInternal.hpp"
@@ -58,16 +59,28 @@ namespace mist {
 		data.descriptorDirty = true;
 	}
 
-	void VulkanMaterial::SetUniformData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) {
+	void VulkanMaterial::SetUniformData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) {
 		VulkanMaterialRenderData& data = materialRenderData[renderDataID];
-		UniformBuffer& buffer = data.uniformBuffers[name];
-		if (buffer.SetData(static_cast<uint32_t>(size), value))
-			data.descriptorDirty = true;
+		GPUBuffer& buffer = data.gpuBuffers[name];
+		buffer.SetUsage(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+		SetBuffer(data, buffer, size, value);
 	}
 
-	void VulkanMaterial::SetPushConstant(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) {
+	void VulkanMaterial::SetStorageData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) {
+		VulkanMaterialRenderData& data = materialRenderData[renderDataID];
+		GPUBuffer& buffer = data.gpuBuffers[name];
+		buffer.SetUsage(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+		SetBuffer(data, buffer, size, value);
+	}
+
+	void VulkanMaterial::SetPushConstant(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) {
 		std::shared_ptr<Shader> shaderData = ResourceManagerInternal::GetShader(Application::Get().GetResourceManager(), shader.id);
 		shaderData->SetPushConstant(renderDataID, name, size, value);
+	}
+
+	void VulkanMaterial::SetBuffer(VulkanMaterialRenderData& data, GPUBuffer& buffer, const size_t size, const void* value) {
+		if (buffer.SetData(static_cast<uint32_t>(size), value))
+			data.descriptorDirty = true;
 	}
 
 	void VulkanMaterial::UpdateDescriptors(const uint8_t renderDataID) {
@@ -78,16 +91,42 @@ namespace mist {
 		std::vector<VkWriteDescriptorSet> writes;
 		std::vector<VkDescriptorBufferInfo> bufferInfos;
 		std::vector<VkDescriptorImageInfo> textureInfos;
-		writes.reserve(vkShader->GetUboResources().size());
-		bufferInfos.reserve(vkShader->GetUboResources().size());
-		textureInfos.reserve(vkShader->GetTextureResources().size());
+		size_t totalBufferSize = vkShader->GetUboResources().size() + vkShader->GetStorageResources().size();
+		size_t textureSize = vkShader->GetTextureResources().size();
+
+		writes.reserve(totalBufferSize + textureSize);
+		bufferInfos.reserve(totalBufferSize);
+		textureInfos.reserve(textureSize);
 
 		for (const auto& [name, resources] : vkShader->GetUboResources()) {
-			auto it = data.uniformBuffers.find(name);
-			if (it == data.uniformBuffers.end())
+			auto it = data.gpuBuffers.find(name);
+			if (it == data.gpuBuffers.end())
 				continue;
 
-			UniformBuffer& buffer = it->second;
+			GPUBuffer& buffer = it->second;
+			VkDescriptorBufferInfo bufferInfo{};
+			bufferInfo.buffer = buffer.GetBuffer();
+			bufferInfo.offset = 0;
+			bufferInfo.range = buffer.GetSize();
+			bufferInfos.push_back(bufferInfo);
+
+			VkWriteDescriptorSet write{};
+			write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			write.dstSet = data.descriptorSets[resources.set];
+			write.dstBinding = resources.binding;
+			write.dstArrayElement = 0;
+			write.descriptorType = resources.type;
+			write.descriptorCount = 1;
+			write.pBufferInfo = &bufferInfos.back();
+			writes.push_back(write);
+		}
+
+		for (const auto& [name, resources] : vkShader->GetStorageResources()) {
+			auto it = data.gpuBuffers.find(name);
+			if (it == data.gpuBuffers.end())
+				continue;
+
+			GPUBuffer& buffer = it->second;
 			VkDescriptorBufferInfo bufferInfo{};
 			bufferInfo.buffer = buffer.GetBuffer();
 			bufferInfo.offset = 0;
@@ -115,7 +154,12 @@ namespace mist {
 			VkDescriptorImageInfo textureInfo{};
 			textureInfo.sampler = vkImage->GetImageSampler();
 			textureInfo.imageView = vkImage->GetImageView();
-			textureInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+			if (VulkanHelper::IsDepthFormat(vkImage->GetImageData().format)) {
+				textureInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+			} else {
+				textureInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			}
 			textureInfos.push_back(textureInfo);
 
 			VkWriteDescriptorSet write{};

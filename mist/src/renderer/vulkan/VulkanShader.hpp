@@ -67,6 +67,7 @@ namespace mist {
 		const std::vector<VulkanShaderStage>& GetShaderStages() const { return shaderStages; }
 		const std::unordered_map<std::string, InputShaderResource>& GetInputResources() const { return shaderInputs; }
 		const std::unordered_map<std::string, ShaderDescriptorResource>& GetUboResources() const { return shaderUbos; }
+		const std::unordered_map<std::string, ShaderDescriptorResource>& GetStorageResources() const { return shaderStorageBuffers; }
 		const std::unordered_map<std::string, ShaderDescriptorResource>& GetTextureResources() const { return shaderTextures; }
 		const std::unordered_map<std::string, PushConstantResource>& GetPushConstantResources() const { return shaderPushConstants; }
 		const std::unordered_map<std::string, ShaderDescriptorResource>& GetShaderDescriptorResources() const { return shaderDescriptors; }
@@ -91,6 +92,7 @@ namespace mist {
 		std::unordered_map<std::string, PushConstantResource> shaderPushConstants;
 		std::unordered_map<std::string, InputShaderResource> shaderInputs;
 		std::unordered_map<std::string, ShaderDescriptorResource> shaderUbos;
+		std::unordered_map<std::string, ShaderDescriptorResource> shaderStorageBuffers;
 		std::unordered_map<std::string, ShaderDescriptorResource> shaderTextures;
 		std::unordered_map<std::string, ShaderDescriptorResource> shaderDescriptors;
 

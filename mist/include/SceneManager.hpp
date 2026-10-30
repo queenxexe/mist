@@ -30,11 +30,10 @@ namespace mist {
 		inline void SubmitActiveScene(const uint8_t renderDataID) { SubmitScene(renderDataID, activeScene); }
 		void SubmitScene(const uint8_t renderDataID, const int32_t sceneIndex);
 
-		inline void SubmitActiveSceneSkybox(const uint8_t renderDataID, const MaterialRef& skyboxMaterial) { SubmitSkybox(renderDataID, activeScene, skyboxMaterial); }
-		void SubmitSkybox(const uint8_t renderDataID, const int32_t sceneIndex, const MaterialRef& skyboxMaterial);
+		inline void SubmitActiveSceneFullscreen(const uint8_t renderDataID, const MaterialRef& material) { SubmitFullscreen(renderDataID, activeScene, material); }
+		void SubmitFullscreen(const uint8_t renderDataID, const int32_t sceneIndex, const MaterialRef& material);
 
 		void UpdateSceneData(const uint8_t renderDataID, const Camera& camera);
-		void UpdateSceneData(const uint8_t renderDataID);
 
 		void LoadEmptyScene();
 		void LoadScene();

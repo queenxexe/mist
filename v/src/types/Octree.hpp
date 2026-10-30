@@ -1,22 +1,22 @@
 #pragma once
-#include <cstdint>
 #include "voxel/VoxelData.hpp"
 
 // This attempts to place a value at the maximum depth
 // unlike a more typical octree that will place in first free slot
 
-namespace v {
+namespace V {
 	struct Node {
 	public:
 		Node();
-        Node(const VoxelID value);
+		Node(const VoxelID value);
 
-		uint32_t GetFirstChild();
-		uint8_t GetChildMask();
-		bool IsLeaf();
-		bool IsEqual(const VoxelID value);
+		uint32_t GetFirstChild() const;
+		uint8_t GetChildMask() const;
+		bool IsLeaf() const;
+		bool IsEqual(const VoxelID value) const;
+		VoxelID GetValue() const;
+
 		void SetBranch(const uint8_t mask, const uint32_t firstChild);
-		VoxelID GetValue();
 		void SetValue(const VoxelID value);
 	private:
 		uint32_t data;
@@ -30,10 +30,10 @@ namespace v {
 		bool InsertBox(const glm::ivec3 min, const glm::ivec3 max, const VoxelID value);
 		bool InsertSphere(const glm::ivec3 centerVoxel, const uint32_t radius, const VoxelID value);
 
-		VoxelID Get(const glm::ivec3 voxel);
+		VoxelID Get(const glm::ivec3 voxel) const;
 
-		uint32_t GetNodeCount();
-		uint32_t GetMaxDepth();
+		uint32_t GetNodeCount() const;
+		uint32_t GetMaxDepth() const;
 
 		std::vector<Node> nodes;
 	private:
@@ -52,8 +52,8 @@ namespace v {
 		void Expand();
 		uint32_t AllocateChildren();
 		
-		uint32_t GetChildIndex(const glm::ivec3 voxel, const uint32_t bit);
-		uint32_t GetMaxNodeCount(const uint32_t depth);
+		uint32_t GetChildIndex(const glm::ivec3 voxel, const uint32_t bit) const;
+		uint32_t GetMaxNodeCount(const uint32_t depth) const;
 
 		uint32_t nodeCount;
 		uint32_t size;

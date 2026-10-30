@@ -54,22 +54,27 @@ namespace mist {
 		VulkanBuffer buffer;
 	};
 
-	class UniformBuffer {
+	class GPUBuffer {
 	public:
-		UniformBuffer();
-		UniformBuffer(const uint32_t size, const void* data);
-		~UniformBuffer();
-
-		UniformBuffer(UniformBuffer&& other) noexcept;
-		UniformBuffer& operator=(UniformBuffer&& other) noexcept;
-
+		GPUBuffer();
+		GPUBuffer(const uint32_t size, const void* data);
+		~GPUBuffer();
+		
+		GPUBuffer(GPUBuffer&& other) noexcept;
+		GPUBuffer& operator=(GPUBuffer&& other) noexcept;
+		
 		// Returns true if buffer is created/recreated
 		bool SetData(const uint32_t size, const void* data);
 		void Clear();
+		
+		// Valid Usage: VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, etc.
+		void SetUsage(const VkBufferUsageFlags usage) { this->usage = usage; }
 
+		inline const VkBufferUsageFlags GetUsage() { return usage; }
 		inline const VkBuffer& GetBuffer() const { return buffer.buffer; }
 		inline const VkDeviceSize GetSize() const { return buffer.size; }
 	private:
+		VkBufferUsageFlags usage = 0;
 		VulkanBuffer buffer;
 		void* mappedData = nullptr;
 	};

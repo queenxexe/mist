@@ -1,5 +1,6 @@
 #include "Game.hpp"
 #include <Application.hpp>
+#include <Utils.hpp>
 
 namespace V {
 	Game::Game(mist::ImguiLayer* layer) : parent(layer) {}
@@ -17,6 +18,7 @@ namespace V {
 		renderData = mist::RenderData::Create(properties);
 		framebufferID = parent->AddTexture(renderData);
 
+		uint8_t renderDataID = renderData->GetRenderDataID();
 		mist::ResourceManager* rm = mist::Application::Get().GetResourceManager();
 		mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
 		sm->LoadEmptyScene();
@@ -29,7 +31,7 @@ namespace V {
 		//skyboxImage = rm->CreateImage("assets/HDR/testHDR.hdr", mist::TextureFormat::RGBA32F);
 		skyboxShader = rm->CreateShader("assets/shaders/rollingskies.glsl");
 		skyboxMat = rm->CreateMaterial(skyboxShader);
-		//rm->SetTexture(renderData->GetRenderDataID(), skyboxMat, "skybox", skyboxImage);
+		//rm->SetTexture(renderDataID, skyboxMat, "skybox", skyboxImage);
 	}
 
 	void Game::Cleanup() {}
@@ -43,12 +45,13 @@ namespace V {
 	void Game::OnRender() {
 		uint8_t renderDataID = renderData->GetRenderDataID();
 		mist::RenderAPI* renderAPI = mist::Application::Get().GetRenderAPI();
-
-		renderAPI->BeginRenderPass(renderDataID);
 		mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
+		mist::ResourceManager* rm = mist::Application::Get().GetResourceManager();
 		mist::Camera& cam = dynamic_cast<mist::Camera&>(sm->GetComponent<mist::Camera>(cameraEntity));
+		
+		renderAPI->BeginRenderPass(renderDataID);
 		sm->UpdateSceneData(renderDataID, cam);
-		sm->SubmitActiveSceneSkybox(renderDataID, skyboxMat);
+		sm->SubmitActiveSceneFullscreen(renderDataID, skyboxMat);
 		sm->SubmitActiveScene(renderDataID);
 		renderAPI->EndRenderPass();
 	}

@@ -5,7 +5,7 @@
 #define MASK_SHIFT 24
 #define POINTER_MASK 0x00FFFFFF
 
-namespace v {
+namespace V {
 	// NODES
 
 	Node::Node() {
@@ -16,19 +16,19 @@ namespace v {
 		SetValue(value);
 	}
 
-	uint32_t Node::GetFirstChild() {
+	uint32_t Node::GetFirstChild() const {
 		return (uint32_t)(data & POINTER_MASK);
 	}
 
-	uint8_t Node::GetChildMask() {
+	uint8_t Node::GetChildMask() const {
 		return (uint32_t)(data >> MASK_SHIFT);
 	}
 
-	bool Node::IsLeaf() {
+	bool Node::IsLeaf() const {
 		return GetChildMask() == 0;
 	}
 
-	bool Node::IsEqual(const VoxelID value) {
+	bool Node::IsEqual(const VoxelID value) const {
 		if (!IsLeaf())
 			return false;
 		return GetValue() == value;
@@ -38,7 +38,7 @@ namespace v {
 		data = ((uint32_t)mask << MASK_SHIFT) | (firstChild & POINTER_MASK);
 	}
 
-	VoxelID Node::GetValue() {
+	VoxelID Node::GetValue() const {
 		return (VoxelID)data;
 	}
 
@@ -50,11 +50,11 @@ namespace v {
 
 	Octree::Octree(const uint32_t size) : size(size), nodeCount(1), nodes({ Node(VoxelID::NONE) }) {}
 
-	uint32_t Octree::GetNodeCount() {
+	uint32_t Octree::GetNodeCount() const {
 		return nodeCount;
 	}
 
-	uint32_t Octree::GetMaxDepth() {
+	uint32_t Octree::GetMaxDepth() const {
 		return std::countr_zero(size);
 	}
 
@@ -181,13 +181,13 @@ namespace v {
 		return changed;
 	}
 
-	VoxelID Octree::Get(const glm::ivec3 voxel) {
+	VoxelID Octree::Get(const glm::ivec3 voxel) const {
 		if (mist::Math::AnyLess(voxel, 0) || mist::Math::AnyGreaterOrEqual(voxel, size))
 			return VoxelID::NONE;
 
 		uint32_t nodeIndex = 0;
 		for (uint32_t bit = GetMaxDepth() - 1; bit >= 0; bit--) {
-			Node& node = nodes[nodeIndex];
+			const Node& node = nodes[nodeIndex];
 
 			if (node.IsLeaf())
 				return node.GetValue();
@@ -295,14 +295,14 @@ namespace v {
 		return firstChild;
 	}
 
-	uint32_t Octree::GetChildIndex(const glm::ivec3 voxel, const uint32_t bit) {
+	uint32_t Octree::GetChildIndex(const glm::ivec3 voxel, const uint32_t bit) const {
 		return 
 			(((voxel.x >> bit) & 1) << 0) |
 			(((voxel.y >> bit) & 1) << 1) |
 			(((voxel.z >> bit) & 1) << 2);
 	}
 
-	uint32_t Octree::GetMaxNodeCount(const uint32_t depth) {
+	uint32_t Octree::GetMaxNodeCount(const uint32_t depth) const {
 		uint32_t total = 0;
 		uint32_t levelNodes = 1;
 

@@ -15,11 +15,11 @@ namespace mist {
 		loadedScenes[activeScene].destroy(entity);
 	}
 
-	void SceneManager::SubmitSkybox(const uint8_t renderDataID, const int32_t sceneIndex, const MaterialRef& skyboxMaterial) {
+	void SceneManager::SubmitFullscreen(const uint8_t renderDataID, const int32_t sceneIndex, const MaterialRef& material) {
 		ResourceManager* rm = Application::Get().GetResourceManager();
-		ShaderRef shader = ResourceManagerInternal::GetMaterial(rm, skyboxMaterial.id)->GetShaderRef();
+		ShaderRef shader = ResourceManagerInternal::GetMaterial(rm, material.id)->GetShaderRef();
 		ResourceManagerInternal::Bind(rm, renderDataID, shader);
-		ResourceManagerInternal::Bind(rm, renderDataID, skyboxMaterial);
+		ResourceManagerInternal::Bind(rm, renderDataID, material);
 		Application::Get().GetRenderAPI()->DrawFullscreen();
 	}
 
@@ -62,28 +62,6 @@ namespace mist {
 		
 		app.GetRenderAPI()->UpdateFrameData(renderDataID, app.GetTime(), app.GetDeltaTime());
 		app.GetRenderAPI()->UpdateCamera(renderDataID, camera);
-	}
-
-	void SceneManager::UpdateSceneData(const uint8_t renderDataID) {
-		Application& app = Application::Get();
-		app.GetRenderAPI()->UpdateFrameData(renderDataID, app.GetTime(), app.GetDeltaTime());
-
-		auto camView = loadedScenes[activeScene].view<Camera>();
-		
-		Camera* cam;
-		for (auto entity : camView) {
-			cam = loadedScenes[activeScene].try_get<Camera>(entity);
-
-			if (cam != nullptr)
-				break;
-		}
-
-		if (cam != nullptr) {
-			app.GetRenderAPI()->UpdateCamera(renderDataID, *cam);
-			return;
-		}
-
-		MIST_WARN("No camera in active scene");
 	}
 
 	void SceneManager::LoadEmptyScene() {

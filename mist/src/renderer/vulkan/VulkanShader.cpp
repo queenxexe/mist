@@ -503,13 +503,7 @@ namespace mist {
 
 			uint32_t size = 0;
 			const spirv_cross::SPIRType& type = compiler.get_type(ubo.base_type_id);
-			for (uint32_t i = 0; i < type.member_types.size(); ++i) {
-				const spirv_cross::SPIRType& memberType = compiler.get_type(type.member_types[i]);
-				uint32_t memberSize = CalculateSize(compiler, memberType);
-				uint32_t offset = (uint32_t)compiler.get_member_decoration(ubo.base_type_id, i, spv::DecorationOffset);
-				size = std::max(size, offset + memberSize);
-			}
-			res.size = size;
+			res.size = static_cast<uint32_t>(compiler.get_declared_struct_size(type));
 			
 			shaderUbos[ubo.name] = res;
 			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
@@ -567,6 +561,21 @@ namespace mist {
 			shaderDescriptors[samplers.name] = res;
 			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
 		} 
+
+		for (const spirv_cross::Resource& storage : resources.storage_buffers) {
+			ShaderDescriptorResource res;
+			res.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			res.binding = compiler.get_decoration(storage.id, spv::DecorationBinding);
+			res.offset = compiler.get_decoration(storage.id, spv::DecorationOffset);
+			res.set = compiler.get_decoration(storage.id, spv::DecorationDescriptorSet);
+			res.count = 1;
+			res.flags = EShLanguageToVkStageFlags(stage);
+
+			const spirv_cross::SPIRType& type = compiler.get_type(storage.base_type_id);
+			res.size = static_cast<uint32_t>(compiler.get_declared_struct_size(type));
+			shaderStorageBuffers[storage.name] = res;
+			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+		}
 	}
 
 	void VulkanShader::CreateDescriptorSetLayoutBinding(uint32_t set, uint32_t binding, VkDescriptorType type, uint32_t count, VkShaderStageFlags stageFlags) {
@@ -579,7 +588,7 @@ namespace mist {
 		});
 
 		if (it != bindings.end()) {
-			MIST_ASSERT(it->descriptorType == type, "Descriptor type mismatch between shader stages");
+			MIST_ASSERT(it->descriptorType == type, "Descriptor type mismatch between shader stages. Binding UBOs to same location/binding?");
 			it->stageFlags |= stageFlags;
 			return;
 		}
@@ -600,10 +609,19 @@ namespace mist {
 		for (uint32_t set = 0; set < descriptorSetLayoutBindings.size(); ++set) {
 			const auto& bindings = descriptorSetLayoutBindings[set];
 
+			std::vector<VkDescriptorBindingFlags> bindingFlags(bindings.size(), VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT);
+
+			VkDescriptorSetLayoutBindingFlagsCreateInfo flagsInfo{};
+			flagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+			flagsInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+			flagsInfo.pBindingFlags = bindingFlags.data();
+
 			VkDescriptorSetLayoutCreateInfo info{};
 			info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
 			info.bindingCount = static_cast<uint32_t>(bindings.size());
 			info.pBindings = bindings.data();
+			info.pNext = &flagsInfo;
+			info.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
 			CheckVkResult(vkCreateDescriptorSetLayout(context.GetDevice(), &info, context.GetAllocationCallbacks(), &descriptorSetLayouts[set]));
 		}
 	}
@@ -612,7 +630,7 @@ namespace mist {
 		VulkanContext& context = VulkanContext::GetContext();
 		std::shared_ptr<VulkanRenderData> data = context.GetRenderData(renderDataId);
 		if (!data->pipeline.HasPipeline(shaderName))
-			data->pipeline.CreateGraphicsPipeline(*this, data->renderPass, data->colorAttachmentCount);
+			data->pipeline.CreateGraphicsPipeline(*this, data->renderPass, data->GetColorAttachmentCount());
 
 		vkCmdBindPipeline(
 			context.GetCurrentFrameCommandBuffer(),

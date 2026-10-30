@@ -4,6 +4,7 @@
 #include "components/Camera.hpp"
 #include "components/MeshRenderer.hpp"
 #include "components/DirectionalLight.hpp"
+#include "data/RefTypes.hpp"
 #include "Framebuffer.hpp"
 
 namespace mist {
@@ -29,6 +30,8 @@ namespace mist {
 		virtual void Draw(uint32_t indexCount) = 0;
 		virtual void DrawFullscreen() = 0;
 		virtual void Resize(const uint32_t width, const uint32_t height) = 0;
+		virtual uint8_t GetFrameIndex() = 0;
+		virtual uint32_t GetImageIndex() = 0;
 
 		virtual API GetAPI() = 0;
 		

@@ -4,6 +4,7 @@
 #include "Log.hpp"
 #include "renderer/vulkan/VulkanMaterial.hpp"
 #include "renderer/vulkan/VulkanImage.hpp"
+#include "renderer/vulkan/VulkanContext.hpp"
 
 namespace mist {
 	ResourceManager::ResourceManager() : impl(std::make_unique<Impl>()) {}
@@ -94,6 +95,14 @@ namespace mist {
 
 	bool ResourceManager::Exists(const ImageRef& image) {
 		return impl->images.find(image.id) != impl->images.end();
+	}
+
+	void ResourceManager::SetUniformBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data) {
+		impl->materials[material.id]->SetUniformData(renderDataID, name, size, data);
+	}
+
+	void ResourceManager::SetBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data) {
+		impl->materials[material.id]->SetStorageData(renderDataID, name, size, data);
 	}
 
 	void ResourceManager::SetTexture(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const ImageRef& image) {

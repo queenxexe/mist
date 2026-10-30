@@ -58,13 +58,13 @@ namespace mist {
 		multisampling.alphaToCoverageEnable = VK_FALSE;
 		multisampling.alphaToOneEnable = VK_FALSE;
 
-
 		VkBool32 depthTestingEnabled = shader.IsDepthTesting() ? VK_TRUE : VK_FALSE;
 		VkPipelineDepthStencilStateCreateInfo depthStencil{};
 		depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
 		depthStencil.depthTestEnable = depthTestingEnabled;
-		depthStencil.depthWriteEnable = depthTestingEnabled;	// Probably should make this separate but will do for now
-		depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+		depthStencil.depthWriteEnable = depthTestingEnabled;
+		depthStencil.depthBoundsTestEnable = VK_FALSE;
+		depthStencil.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 		depthStencil.minDepthBounds = 0.0f;
 		depthStencil.maxDepthBounds = 1.0f;
 		depthStencil.depthBoundsTestEnable = VK_FALSE;

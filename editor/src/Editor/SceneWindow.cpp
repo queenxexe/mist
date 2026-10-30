@@ -20,8 +20,8 @@ namespace mistEditor {
 		mist::FramebufferProperties properties;
 		properties.type = mist::FramebufferType::SINGLE;
 		properties.attachments = attachments;
-		properties.width = 720;
-		properties.height = 480;
+		properties.width = 1280;
+		properties.height = 720;
 		renderData = mist::RenderData::Create(properties);
 		sceneFramebufferID = parent->AddTexture(renderData);
 
@@ -157,12 +157,15 @@ namespace mistEditor {
 
 	void SceneWindow::OnRender() {
 		mist::RenderAPI* renderAPI = mist::Application::Get().GetRenderAPI();
-		renderAPI->BeginRenderPass(renderData->GetRenderDataID());
 		mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
 		mist::Camera& cam = dynamic_cast<mist::Camera&>(sm->GetComponent<mist::SceneCamera>(sceneCameraEntity));
-		sm->UpdateSceneData(renderData->GetRenderDataID(), cam);
-		sm->SubmitActiveSceneSkybox(renderData->GetRenderDataID(), skyboxMat);
-		sm->SubmitActiveScene(renderData->GetRenderDataID());
+
+		uint8_t firstPassID = renderData->GetRenderDataID();
+
+		renderAPI->BeginRenderPass(firstPassID);
+		sm->UpdateSceneData(firstPassID, cam);
+		sm->SubmitActiveSceneFullscreen(firstPassID, skyboxMat);
+		sm->SubmitActiveScene(firstPassID);
 		renderAPI->EndRenderPass();
 	}
 

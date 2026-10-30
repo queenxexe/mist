@@ -31,7 +31,7 @@ layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
 
 vec3 getWorldRay(vec2 uv) {
-	mat4 inverseVP = inverse(cameraData.ViewProjectionMatrix);
+	mat4 inverseVP = IVPMatrix;
 
 	vec2 ndc = uv * 2.0 - 1.0;
 	vec4 nearPoint = inverseVP * vec4(ndc, 0.0, 1.0);

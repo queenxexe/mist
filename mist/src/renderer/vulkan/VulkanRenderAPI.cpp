@@ -65,7 +65,9 @@ namespace mist {
 	// Im aware this isnt great in the long run and all shaders should share one but this will do for now
 	void VulkanRenderAPI::UpdateCamera(const uint8_t renderDataID, const Camera& camera) {
 		UBOCameraData camData;
-		camData.ViewProjectionMatrix = VulkanHelper::GetFlippedViewProjectionMatrix(camera);
+		camData.ViewMatrix = camera.GetViewMatrix();
+		camData.ProjectionMatrix = VulkanHelper::GetFlippedProjectionMatrix(camera.GetProjectionMatrix());
+		camData.depthParams = camera.GetDepthParams();
 		camData.CameraPosition = camera.GetTransform().position;
 
 		const auto& materials = ResourceManagerInternal::GetAllMaterials(Application::Get().GetResourceManager());
@@ -99,5 +101,13 @@ namespace mist {
 
 	void VulkanRenderAPI::Resize(const uint32_t width, const uint32_t height) {
 		VulkanContext::GetContext().RecreateSwapchain(width, height);
+	}
+
+	uint8_t VulkanRenderAPI::GetFrameIndex() {
+		return VulkanContext::GetContext().GetCurrentFrameIndex();
+	}
+
+	uint32_t VulkanRenderAPI::GetImageIndex() {
+		return VulkanContext::GetContext().GetCurrentImageIndex();
 	}
 }

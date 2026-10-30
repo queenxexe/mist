@@ -13,7 +13,7 @@ layout(push_constant) uniform PushConstants {
 } constants;
 
 void main() {
-	gl_Position = cameraData.ViewProjectionMatrix * constants.ModelMatrix * vec4(Position, 1);
+	gl_Position = VPMatrix * constants.ModelMatrix * vec4(Position, 1);
 	fragPosition = vec3(constants.ModelMatrix * vec4(Position, 1.0));
     fragNormal = mat3(transpose(inverse(constants.ModelMatrix))) * Normal;
 }

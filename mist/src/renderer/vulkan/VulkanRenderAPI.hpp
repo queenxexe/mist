@@ -20,6 +20,8 @@ namespace mist {
 		virtual void Draw(uint32_t indexCount) override;
 		virtual void DrawFullscreen() override;
 		virtual void Resize(const uint32_t width, const uint32_t height) override;
+		virtual uint8_t GetFrameIndex() override;
+		virtual uint32_t GetImageIndex() override;
 
 		virtual RenderAPI::API GetAPI() override { return RenderAPI::API::Vulkan; }
 	};

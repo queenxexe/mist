@@ -9,7 +9,7 @@
 namespace mist {
 	struct VulkanMaterialRenderData {
 		std::vector<VkDescriptorSet> descriptorSets;
-		std::unordered_map<std::string, UniformBuffer> uniformBuffers;
+		std::unordered_map<std::string, GPUBuffer> gpuBuffers;
 		std::unordered_map<std::string, std::shared_ptr<Image>> textures;
 		bool descriptorDirty = true;
 	};
@@ -27,10 +27,12 @@ namespace mist {
 		virtual void Bind(const uint8_t renderDataID) override;
 
 		virtual void SetTexture(const uint8_t renderDataID, const std::string& name, const std::shared_ptr<Image>& texture) override;
-		virtual void SetUniformData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) override;
-		virtual void SetPushConstant(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) override;
+		virtual void SetUniformData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
+		virtual void SetStorageData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
+		virtual void SetPushConstant(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
 	private:
 		void UpdateDescriptors(const uint8_t renderDataID);
+		void SetBuffer(VulkanMaterialRenderData& data, GPUBuffer& buffer, const size_t size, const void* value);
 
 		std::unordered_map<std::string, MaterialParameter> parameters;
 		std::unordered_map<uint8_t, VulkanMaterialRenderData> materialRenderData;

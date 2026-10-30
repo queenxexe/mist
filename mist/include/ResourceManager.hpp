@@ -28,6 +28,8 @@ namespace mist {
 		bool Exists(const ShaderRef& shader);
 		bool Exists(const ImageRef& image);
 
+		void SetUniformBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data);
+		void SetBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data);
 		void SetTexture(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const ImageRef& image);
 	private:
 		class Impl;
