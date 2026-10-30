@@ -4,7 +4,7 @@
 #include <SDL3/SDL_vulkan.h>
 #include "renderer/vulkan/VulkanDebug.hpp"
 #include "Application.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "renderer/vulkan/VulkanHelper.hpp"
 #include "renderer/vulkan/VulkanRenderData.hpp"
 

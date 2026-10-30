@@ -1,7 +1,7 @@
 #include "renderer/Framebuffer.hpp"
 #include "renderer/vulkan/VulkanContext.hpp"
 #include "renderer/vulkan/VulkanHelper.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "Application.hpp"
 
 namespace mist {

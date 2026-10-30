@@ -1,7 +1,7 @@
 #include "Utils.hpp"
 #include <fstream>
 #include <filesystem>
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	std::string Utils::ReadFile(const std::string& path) {

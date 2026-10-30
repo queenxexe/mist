@@ -29,3 +29,25 @@ namespace mist {
 #define MIST_WARN(...)			mist::Log::GetLogger()->warn(__VA_ARGS__)
 #define MIST_ERROR(...)			mist::Log::GetLogger()->error(__VA_ARGS__)
 #define MIST_CRITICAL(...)		mist::Log::GetLogger()->critical(__VA_ARGS__)
+
+// Engine Assets
+#if DEBUG
+#if defined(_MSC_VER)
+#define MIST_ASSERT(x, ...) { if(!(x)) { MIST_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } }
+#elif defined(__GNUC__) || defined(__clang__)
+#define MIST_ASSERT(x, ...) { if(!(x)) { MIST_ERROR("Assertion Failed: {0}", __VA_ARGS__); __builtin_trap(); } }
+#endif
+#else
+#define MIST_ASSERT(x, ...)
+#endif
+
+// App Assets
+#if DEBUG
+#if defined(_MSC_VER)
+	#define APP_ASSERT(x, ...) { if(!(x)) { APP_ERROR("Assertion Failed: {0}", __VA_ARGS__); __debugbreak(); } }
+#elif defined(__GNUC__) || defined(__clang__)
+	#define APP_ASSERT(x, ...) { if(!(x)) { APP_ERROR("Assertion Failed: {0}", __VA_ARGS__); __builtin_trap(); } }
+#endif
+#else
+	#define APP_ASSERT(x, ...)
+#endif

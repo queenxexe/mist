@@ -1,5 +1,5 @@
 #include "renderer/Buffer.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "Application.hpp"
 #include "renderer/vulkan/VulkanBuffer.hpp"
 

@@ -1,6 +1,6 @@
 #include "physics/Physics.hpp"
 #include "Application.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "components/Rigidbody.hpp"
 #include "physics/CollisionEvent.hpp"
 

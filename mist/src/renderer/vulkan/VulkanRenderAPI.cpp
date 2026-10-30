@@ -5,6 +5,7 @@
 #include "renderer/vulkan/VulkanHelper.hpp"
 #include "renderer/vulkan/VulkanMaterial.hpp"
 #include "ResourceManagerInternal.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	void VulkanRenderAPI::Initialize() {

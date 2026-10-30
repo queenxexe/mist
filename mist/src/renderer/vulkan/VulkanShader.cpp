@@ -3,7 +3,7 @@
 #include <spirv_cross/spirv_hlsl.hpp>
 #include <filesystem>
 #include "renderer/vulkan/VulkanContext.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "VulkanDebug.hpp"
 #include "Utils.hpp"
 

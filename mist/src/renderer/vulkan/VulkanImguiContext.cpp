@@ -2,7 +2,7 @@
 #include <imgui_impl_vulkan.h>
 #include "renderer/vulkan/VulkanContext.hpp"
 #include "renderer/vulkan/VulkanDebug.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
     VkDescriptorPool& VulkanImguiContext::GetPool() {

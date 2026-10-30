@@ -2,7 +2,7 @@
 #include "components/Transform.hpp"
 #include "components/DirectionalLight.hpp"
 #include "Application.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "ResourceManagerInternal.hpp"
 
 namespace mist {

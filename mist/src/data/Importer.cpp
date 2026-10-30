@@ -2,7 +2,7 @@
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
-#include "Debug.hpp"
+#include "Log.hpp"
 #include <glm/gtx/string_cast.hpp>
 #include <stb_image.h>
 #include "Utils.hpp"

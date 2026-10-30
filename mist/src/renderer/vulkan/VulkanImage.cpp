@@ -3,7 +3,7 @@
 #include "data/Importer.hpp"
 #include "renderer/vulkan/VulkanHelper.hpp"
 #include "renderer/vulkan/VulkanBuffer.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "VulkanContext.hpp"
 #include "VulkanDebug.hpp"
 

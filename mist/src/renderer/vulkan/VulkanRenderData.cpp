@@ -3,7 +3,7 @@
 #include "renderer/vulkan/VulkanHelper.hpp"
 #include "renderer/vulkan/VulkanDebug.hpp"
 #include "Application.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	VkFormat ChooseSwapchainDepthFormat(const FramebufferProperties& properties) {

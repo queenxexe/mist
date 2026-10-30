@@ -1,5 +1,5 @@
 #include "components/Camera.hpp"
-#include <Debug.hpp>
+#include "Log.hpp"
 
 namespace mist {
 	Camera::Camera(Transform& transform) : transformComponent(transform) {}

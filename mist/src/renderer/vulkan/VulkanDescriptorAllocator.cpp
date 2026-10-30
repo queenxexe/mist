@@ -1,7 +1,7 @@
 #include "renderer/vulkan/VulkanDescriptorAllocator.hpp"
 #include "renderer/vulkan/VulkanDebug.hpp"
 #include "renderer/vulkan/VulkanContext.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	VulkanDescriptorAllocator::VulkanDescriptorAllocator() {}

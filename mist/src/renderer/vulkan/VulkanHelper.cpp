@@ -1,6 +1,6 @@
 #include "renderer/vulkan/VulkanHelper.hpp"
 #include "renderer/vulkan/VulkanContext.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	VkFormat VulkanHelper::FindSupportedFormat(const std::vector<VkFormat>& candidates, VkFormat originalFormat, VkImageTiling tiling, VkFormatFeatureFlags features) {

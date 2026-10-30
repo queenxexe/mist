@@ -1,6 +1,6 @@
 #include "renderer/vulkan/VulkanMaterial.hpp"
 #include <map>
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "renderer/vulkan/VulkanContext.hpp"
 #include "renderer/vulkan/VulkanImage.hpp"
 #include "VulkanDebug.hpp"

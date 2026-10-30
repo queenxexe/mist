@@ -1,7 +1,7 @@
 #include "ResourceManager.hpp"
 #include "ResourceManagerImpl.hpp"
 #include "Application.hpp"
-#include "Debug.hpp"
+#include "Log.hpp"
 #include "renderer/vulkan/VulkanMaterial.hpp"
 #include "renderer/vulkan/VulkanImage.hpp"
 

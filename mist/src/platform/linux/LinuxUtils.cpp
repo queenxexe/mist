@@ -1,7 +1,7 @@
 #if __linux__
 #include "Utils.hpp"
 #include <cstdlib>
-#include "Debug.hpp"
+#include "Log.hpp"
 
 namespace mist {
 	bool IsCommandAvailable(const std::string& command) {
