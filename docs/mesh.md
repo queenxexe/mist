@@ -7,7 +7,7 @@ Meshes can either be imported via mist::Importer that uses the assimp importer u
 Currently importer only supports importing meshes and any additional data wont be used.
 
 Example of an import in code with transform and materials set:
-```C/C++
+```cpp
 testMeshes = mist::Importer::ImportMeshes("assets/models/LightCycle.obj", true);
 {
 	const entt::entity triEntity = sm->CreateEntity();
@@ -22,7 +22,7 @@ testMeshes = mist::Importer::ImportMeshes("assets/models/LightCycle.obj", true);
 Additionally meshes can also just be defined in code and then rendered similarly to imported meshes.
 
 For example for a quad its creation would look like this:
-```C/C++
+```cpp
 std::vector<mist::Vertex> verts = {
 	{{ -1.0f, -1.0f, 0.0f }, {0,0,0}},
 	{{ -1.0f,  1.0f, 0.0f }, {0,0,0}},

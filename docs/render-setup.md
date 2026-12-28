@@ -2,7 +2,7 @@
 
 While it would be easier to copy a render setup from another app or example a simple setup could be defined manually like this:
 
-```C/C++
+```cpp
 std::vector<mist::FramebufferTextureProperties> attachments = {
 	{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::COLOR },
 	{ mist::TextureFormat::DEPTH32_STENCIL8, mist::FramebufferTextureUsage::DEPTH },
@@ -22,7 +22,7 @@ This will be created with input attachments to allow read access to depth and co
 
 But in case of not requiring input attachments a setup like this would work:
 
-```C/C++
+```cpp
 std::vector<mist::FramebufferTextureProperties> attachments = {
 	{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::OUTPUT },
 	{ mist::TextureFormat::DEPTH32_STENCIL8, mist::FramebufferTextureUsage::DEPTH }
@@ -40,11 +40,11 @@ framebufferID = parent->AddTexture(renderData);
 
 There are 3 usage enums:
 
-`mist::FramebufferTextureUsage::COLOR':
-This is for a color attachment used in input attachments.
+`mist::FramebufferTextureUsage::COLOR`
+ - This is for a color attachment used in input attachments.
 
-`mist::FramebufferTextureUsage::DEPTH':
-This is for depth attachments and can be used whether input attachments are used or not.
+`mist::FramebufferTextureUsage::DEPTH`
+ - This is for depth attachments and can be used whether input attachments are used or not.
 
-`mist::FramebufferTextureUsage::OUTPUT':
-This is the final image for frame is written to and is then displayed to the user.
+`mist::FramebufferTextureUsage::OUTPUT`:
+ - This is the final image for frame is written to and is then displayed to the user.

@@ -190,8 +190,8 @@ namespace mistEditor {
 		sm->SubmitActiveScene(firstPassID);
 		renderAPI->NextSubpass();
 		// sm->SubmitActiveSceneFullscreen(firstPassID, invertMat);
-		// sm->SubmitActiveSceneFullscreen(firstPassID, depthViewMat);
-		sm->SubmitActiveSceneFullscreen(firstPassID, viewMat);
+		sm->SubmitActiveSceneFullscreen(firstPassID, depthViewMat);
+		// sm->SubmitActiveSceneFullscreen(firstPassID, viewMat);
 		renderAPI->EndRenderPass();
 	}
 

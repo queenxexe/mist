@@ -104,4 +104,4 @@ For defines it is recommended if not required to use:
 #depthtest false    // Recommended
 ```
 
-'#subpass 1' is needed otherwise when the shader is compiled it will default to subpass 0 and likely not function or error. The other simply disable any depth write functionality which is unlikely to ever be required for shaders like this.
+`#subpass 1` is needed otherwise when the shader is compiled it will default to subpass 0 and likely not function or error. The other simply disable any depth write functionality which is unlikely to ever be required for shaders like this.

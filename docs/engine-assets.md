@@ -2,7 +2,7 @@
 Engine assets are meshes, shaders, materials, textures etc. that are common over multiple projects and rather than rewriting or copying a lambert or a skybox shader they should just be able to be imported into any project.
 
 On compile engine assets will be copied into the 'engine' folder of an application and can then be referenced directly or via functions such as: 
-```C/C++
+```cpp
 std::string GetEngineShaderPath(const std::string& shaderName); (Utils.hpp)
 ```
 
