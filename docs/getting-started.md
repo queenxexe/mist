@@ -8,3 +8,5 @@ Documentation currently is limited and is mainly for me to list anything that is
 # Docs
 - [Engine Assets](engine-assets.md)
 - [Shaders](shaders.md)
+- [Meshes](mesh.md)
+- [Render Setup](render-setup.md)
