@@ -16,11 +16,7 @@ namespace mist {
 			}
 	
 			// If format is not supported, choose a fallback format
-			if (VulkanHelper::IsDepthStencilFormat(textureProperties.textureFormat)) {
-				textureProperties.textureFormat = VulkanHelper::GetTextureFormat(VulkanHelper::FindSupportedDepthStencilFormat(VulkanHelper::GetVkFormat(textureProperties.textureFormat), VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT));
-			} else {
-				textureProperties.textureFormat = VulkanHelper::GetTextureFormat(VulkanHelper::FindSupportedColorFormat(VulkanHelper::GetVkFormat(textureProperties.textureFormat), VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT));
-			}
+			textureProperties.textureFormat = VulkanHelper::GetTextureFormat(VulkanHelper::FindSupportedDepthStencilFormat(VulkanHelper::GetVkFormat(textureProperties.textureFormat), VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT));
 	
 			MIST_WARN(std::string("Format not supported. Using a fallback format: ") + TextureFormatToString(textureProperties.textureFormat));
 		}

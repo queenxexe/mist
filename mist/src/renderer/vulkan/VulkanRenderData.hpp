@@ -31,10 +31,13 @@ namespace mist {
 		inline VkImageView GetFirstFramebufferImageView() { return framebufferAttachments[0][0].image->GetImageView(); }
 		VkImageLayout GetFirstFramebufferImageLayout();
 
+		inline VkImageView GetFirstOutputFramebufferImageView() { return framebufferAttachments[0][outputAttachmentIndex].image->GetImageView(); }
+		VkImageLayout GetFirstOutputFramebufferImageLayout();
+
 		inline VkImageView GetFramebufferImageView(const size_t imageIndex, const size_t attachmentIndex) { return framebufferAttachments[imageIndex][attachmentIndex].image->GetImageView(); }
 		VkImageLayout GetFramebufferImageLayout(const size_t attachmentIndex);
 		inline const uint32_t GetColorAttachmentCount() const { return colorAttachmentCount; }
-		inline const uint32_t GetDepthAttachmentIndex() const { return depthAttachmentIndex; }
+		inline const uint32_t GetFirstDepthAttachmentIndex() const { return firstDepthAttachmentIndex; }
 
 		VulkanPipeline pipeline;
 		VulkanDescriptorAllocator vda;
@@ -50,10 +53,11 @@ namespace mist {
 		void CreateFramebuffers(const FramebufferProperties& properties);
 		void ClearAndResizeFramebufferAttachments(const uint32_t count);
 		void ClearAndResizeFramebuffers(const uint32_t count);
-		void CreateAttachmentImage(const FramebufferProperties& properties, const TextureFormat& attachmentFormat, const size_t imageIndex, const size_t attachmentIndex);
+		void CreateAttachmentImage(const FramebufferProperties& properties, const FramebufferTextureProperties& attachment, const size_t imageIndex, const size_t attachmentIndex);
 		void SetViewportAndScissor(const uint32_t width, const uint32_t height);
 	
 		uint32_t colorAttachmentCount = 0;
-		uint32_t depthAttachmentIndex = -1;
+		uint32_t outputAttachmentIndex = -1;
+		uint32_t firstDepthAttachmentIndex = -1;
 	};
 }

@@ -39,7 +39,7 @@ namespace mist {
 		VkImageCreateInfo info{};
 		info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
 		info.imageType = VK_IMAGE_TYPE_2D;
-		info.format =  chosenFormat;
+		info.format = chosenFormat;
 		info.extent = { (uint32_t)data.width, (uint32_t)data.height, 1 };
 		info.mipLevels = 1;
 		info.arrayLayers = 1;
@@ -47,6 +47,7 @@ namespace mist {
 		info.tiling = VK_IMAGE_TILING_OPTIMAL;
 		info.usage = usage;
 		info.flags = 0;
+		info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		CheckVkResult(vkCreateImage(context.GetDevice(), &info, context.GetAllocationCallbacks(), &image));
 

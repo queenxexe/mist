@@ -8,20 +8,23 @@
 #include <components/DirectionalLight.hpp>
 #include <data/Importer.hpp>
 #include <Utils.hpp>
+#include <Log.hpp>
 
 namespace mistEditor {
 	SceneWindow::SceneWindow(mist::ImguiLayer* layer) : parent(layer) {}
 
 	void SceneWindow::Initialize() {
 		std::vector<mist::FramebufferTextureProperties> attachments = {
-			mist::TextureFormat::RGBA8,
-			mist::TextureFormat::DEPTH32_STENCIL8
+			{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::COLOR },
+			{ mist::TextureFormat::DEPTH32_STENCIL8, mist::FramebufferTextureUsage::DEPTH },
+			{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::OUTPUT }
 		};
 		mist::FramebufferProperties properties;
 		properties.type = mist::FramebufferType::SINGLE;
 		properties.attachments = attachments;
 		properties.width = 1280;
 		properties.height = 720;
+		properties.isReadable = true;
 		renderData = mist::RenderData::Create(properties);
 		sceneFramebufferID = parent->AddTexture(renderData);
 
@@ -79,6 +82,15 @@ namespace mistEditor {
 		skyboxShader = rm->CreateShader(mist::Utils::GetEngineShaderPath("skybox"));
 		skyboxMat = rm->CreateMaterial(skyboxShader);
 		rm->SetTexture(renderData->GetRenderDataID(), skyboxMat, "skybox", skyboxImage);
+		
+		depthViewShader = rm->CreateShader("assets/shaders/depthview.glsl");
+		depthViewMat = rm->CreateMaterial(depthViewShader);
+
+		invertShader = rm->CreateShader("assets/shaders/invert.glsl");
+		invertMat = rm->CreateMaterial(invertShader);
+
+		viewShader = rm->CreateShader("assets/shaders/view.glsl");
+		viewMat = rm->CreateMaterial(viewShader);
 	}
 
 	void SceneWindow::Cleanup() {}
@@ -139,9 +151,10 @@ namespace mistEditor {
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ 0, 0 });
 		ImGui::Begin("Scene", nullptr, ImGuiWindowFlags_NoFocusOnAppearing);
 		ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-		if (sceneViewportSize != *((glm::vec2*)&viewportSize)) {
+		glm::vec2 size = { viewportSize.x, viewportSize.y };
+		if (sceneViewportSize != size) {
 			resizeRequested = true;
-			sceneViewportSize = { viewportSize.x, viewportSize.y };
+			sceneViewportSize = size;
 		}
 
 		ImVec2 imageSize = {
@@ -160,12 +173,25 @@ namespace mistEditor {
 		mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
 		mist::Camera& cam = dynamic_cast<mist::Camera&>(sm->GetComponent<mist::SceneCamera>(sceneCameraEntity));
 
+		if (updateInputAttachments) {
+			APP_INFO("Updated input attachments");
+			updateInputAttachments = false;
+			mist::ResourceManager* rm = mist::Application::Get().GetResourceManager();
+			rm->ForceUpdate(renderData->GetRenderDataID(), depthViewMat);
+			rm->ForceUpdate(renderData->GetRenderDataID(), viewMat);
+			rm->ForceUpdate(renderData->GetRenderDataID(), invertMat);
+		}
+
 		uint8_t firstPassID = renderData->GetRenderDataID();
 
 		renderAPI->BeginRenderPass(firstPassID);
 		sm->UpdateSceneData(firstPassID, cam);
 		sm->SubmitActiveSceneFullscreen(firstPassID, skyboxMat);
 		sm->SubmitActiveScene(firstPassID);
+		renderAPI->NextSubpass();
+		// sm->SubmitActiveSceneFullscreen(firstPassID, invertMat);
+		// sm->SubmitActiveSceneFullscreen(firstPassID, depthViewMat);
+		sm->SubmitActiveSceneFullscreen(firstPassID, viewMat);
 		renderAPI->EndRenderPass();
 	}
 
@@ -176,6 +202,8 @@ namespace mistEditor {
 			mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
 			sm->GetComponent<mist::SceneCamera>(sceneCameraEntity).SetViewportSize(sceneViewportSize.x, sceneViewportSize.y);
 			resizeRequested = false;
+			updateInputAttachments = true;
+			APP_INFO("Resized");
 		}
 	}
 }

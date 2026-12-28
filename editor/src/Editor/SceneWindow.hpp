@@ -28,6 +28,7 @@ namespace mistEditor {
 		float yRotation = 0;
 
 		bool resizeRequested = false;
+		bool updateInputAttachments = true;
 		ImTextureID sceneFramebufferID;
 		glm::vec2 sceneViewportSize = { 0, 0 };
 
@@ -36,6 +37,12 @@ namespace mistEditor {
 		mist::ImageRef skyboxImage;
 		mist::ShaderRef skyboxShader;
 		mist::MaterialRef skyboxMat;
+		mist::ShaderRef depthViewShader;
+		mist::MaterialRef depthViewMat;
+		mist::ShaderRef invertShader;
+		mist::MaterialRef invertMat;
+		mist::ShaderRef viewShader;
+		mist::MaterialRef viewMat;
 		std::vector<std::shared_ptr<mist::Mesh>> testMeshes;
 	};
 }

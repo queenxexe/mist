@@ -23,7 +23,7 @@ void main() {
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
 
-layout(set = 1, binding = 0) uniform sampler2D skybox;
+layout(set = 2, binding = 0) uniform sampler2D skybox;
 
 vec2 directionToEquirectangularUV(vec3 dir) {
     dir = normalize(dir);

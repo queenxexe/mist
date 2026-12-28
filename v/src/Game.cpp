@@ -7,8 +7,8 @@ namespace V {
 
 	void Game::Initialize() {
 		std::vector<mist::FramebufferTextureProperties> attachments = {
-			mist::TextureFormat::RGBA8,
-			mist::TextureFormat::DEPTH32_STENCIL8
+			{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::OUTPUT },
+			{ mist::TextureFormat::DEPTH32_STENCIL8, mist::FramebufferTextureUsage::DEPTH }
 		};
 		mist::FramebufferProperties properties;
 		properties.type = mist::FramebufferType::SINGLE;

@@ -252,6 +252,7 @@ namespace mist {
 		std::string src = Utils::ReadFile(path);
 		PreprocessInfo preprocess = PreProcess(path, src);
 
+		subpassIndex = preprocess.subpassIndex;
 		cullMode = preprocess.cullMode;
 		depthTestingEnabled = preprocess.depthTestingEnabled;
 
@@ -279,7 +280,7 @@ namespace mist {
 			}
 		}
 
-		for (auto& stage : shaderStages) {
+		for (auto& stage : stages) {
 			if (stage.module != VK_NULL_HANDLE) {
 				vkDestroyShaderModule(context.GetDevice(), stage.module, context.GetAllocationCallbacks());
 				stage.module = VK_NULL_HANDLE;
@@ -289,8 +290,13 @@ namespace mist {
 
 	PreprocessInfo VulkanShader::PreProcess(const std::string& pathRelativeTo, const std::string& src) {
 		PreprocessInfo info{};
+		info.subpassIndex = 0;
 		info.cullMode = CullMode::CULL_BACK;
 		info.depthTestingEnabled = true;
+
+		std::string subpassIndex = FindTokenResult(src, "#subpass");
+		if (subpassIndex != "")
+			info.subpassIndex = std::stoi(subpassIndex);
 
 		std::string cullMode = FindTokenResult(src, "#cullmode");
 		if (cullMode != "")
@@ -465,18 +471,18 @@ namespace mist {
 		shaderStage.language = stage;
 		shaderStage.stage = EShLanguageToVkStageFlags(stage);
 		shaderStage.module = CreateShaderModule(spirv);
-		shaderStages.push_back(shaderStage);
+		stages.push_back(shaderStage);
 
 		uint32_t inputStride = 0;
 		for (const spirv_cross::Resource& res : resources.stage_inputs) {
 			inputStride += CalculateSize(compiler, compiler.get_type(res.type_id));
 		}
 
-		for (const spirv_cross::Resource& inputs : resources.stage_inputs) {
+		for (const spirv_cross::Resource& input : resources.stage_inputs) {
 			InputShaderResource res;
-			res.binding = compiler.get_decoration(inputs.id, spv::DecorationBinding);
-			res.location = compiler.get_decoration(inputs.id, spv::DecorationLocation);
-			res.format = GetDescriptionFormat(compiler, compiler.get_type(inputs.type_id));
+			res.binding = compiler.get_decoration(input.id, spv::DecorationBinding);
+			res.location = compiler.get_decoration(input.id, spv::DecorationLocation);
+			res.format = GetDescriptionFormat(compiler, compiler.get_type(input.type_id));
 			res.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 			res.flags = EShLanguageToVkStageFlags(stage);
 			
@@ -489,7 +495,7 @@ namespace mist {
 			res.offset = offset;
 			res.stride = inputStride;
 
-			shaderInputs[inputs.name] = res;
+			inputs[input.name] = res;
 		}
 
 		for (const spirv_cross::Resource& ubo : resources.uniform_buffers) {
@@ -505,15 +511,15 @@ namespace mist {
 			const spirv_cross::SPIRType& type = compiler.get_type(ubo.base_type_id);
 			res.size = static_cast<uint32_t>(compiler.get_declared_struct_size(type));
 			
-			shaderUbos[ubo.name] = res;
-			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+			ubos[ubo.name] = res;
+			CreateDescriptorSetLayoutBinding(res);
 		}
 
 		for (const spirv_cross::Resource& pushConstant : resources.push_constant_buffers) {
 			for (spirv_cross::BufferRange& bufferRange : compiler.get_active_buffer_ranges(pushConstant.id)) {
 				std::string name = compiler.get_member_name(pushConstant.base_type_id, bufferRange.index);
-				if (shaderPushConstants.contains(name)) {
-					shaderPushConstants[name].flags |=  EShLanguageToVkStageFlags(stage);
+				if (pushConstants.contains(name)) {
+					pushConstants[name].flags |=  EShLanguageToVkStageFlags(stage);
 					continue;
 				}
 
@@ -521,7 +527,7 @@ namespace mist {
 				res.offset = bufferRange.offset;
 				res.size = bufferRange.range;
 				res.flags = EShLanguageToVkStageFlags(stage);
-				shaderPushConstants[name] = res;
+				pushConstants[name] = res;
 			}
 		}
 		
@@ -533,8 +539,8 @@ namespace mist {
 			res.count = 1;
 			res.flags = EShLanguageToVkStageFlags(stage);
 		
-			shaderTextures[sampled.name] = res;
-			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+			textures[sampled.name] = res;
+			CreateDescriptorSetLayoutBinding(res);
 		}
 
 		for (const spirv_cross::Resource& images : resources.separate_images) {
@@ -545,8 +551,8 @@ namespace mist {
 			res.count = 1;
 			res.flags = EShLanguageToVkStageFlags(stage);
 		
-			shaderDescriptors[images.name] = res;
-			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+			descriptors[images.name] = res;
+			CreateDescriptorSetLayoutBinding(res);
 		}
 
 		for (const spirv_cross::Resource& samplers : resources.separate_samplers) {
@@ -558,8 +564,8 @@ namespace mist {
 			res.count = 1;
 			res.flags = EShLanguageToVkStageFlags(stage);
 		
-			shaderDescriptors[samplers.name] = res;
-			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+			descriptors[samplers.name] = res;
+			CreateDescriptorSetLayoutBinding(res);
 		} 
 
 		for (const spirv_cross::Resource& storage : resources.storage_buffers) {
@@ -573,31 +579,45 @@ namespace mist {
 
 			const spirv_cross::SPIRType& type = compiler.get_type(storage.base_type_id);
 			res.size = static_cast<uint32_t>(compiler.get_declared_struct_size(type));
-			shaderStorageBuffers[storage.name] = res;
-			CreateDescriptorSetLayoutBinding(res.set, res.binding, res.type, res.count, res.flags);
+			storageBuffers[storage.name] = res;
+			CreateDescriptorSetLayoutBinding(res);
+		}
+
+		for (const spirv_cross::Resource& inputAttachment : resources.subpass_inputs) {
+			InputAttachmentResource res;
+			res.resource.type = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+			res.resource.binding = compiler.get_decoration(inputAttachment.id, spv::DecorationBinding);
+			res.resource.offset = compiler.get_decoration(inputAttachment.id, spv::DecorationOffset);
+			res.resource.set = compiler.get_decoration(inputAttachment.id, spv::DecorationDescriptorSet);
+			res.resource.count = 1;
+			res.resource.flags = EShLanguageToVkStageFlags(stage);
+			res.imageIndex = compiler.get_decoration(inputAttachment.id, spv::DecorationInputAttachmentIndex);
+			inputAttachments[inputAttachment.name] = res;
+			CreateDescriptorSetLayoutBinding(res.resource);
 		}
 	}
 
-	void VulkanShader::CreateDescriptorSetLayoutBinding(uint32_t set, uint32_t binding, VkDescriptorType type, uint32_t count, VkShaderStageFlags stageFlags) {
-		if (descriptorSetLayoutBindings.size() <= set)
-			descriptorSetLayoutBindings.resize(set + 1);
+	void VulkanShader::CreateDescriptorSetLayoutBinding(const ShaderDescriptorResource& resource) {
+		if (descriptorSetLayoutBindings.size() <= resource.set)
+			descriptorSetLayoutBindings.resize(resource.set + 1);
 
-		auto& bindings = descriptorSetLayoutBindings[set];
+		uint32_t binding = resource.binding;
+		auto& bindings = descriptorSetLayoutBindings[resource.set];
 		auto it = std::find_if(bindings.begin(), bindings.end(), [binding](const VkDescriptorSetLayoutBinding& existing) {
 			return existing.binding == binding;
 		});
 
 		if (it != bindings.end()) {
-			MIST_ASSERT(it->descriptorType == type, "Descriptor type mismatch between shader stages. Binding UBOs to same location/binding?");
-			it->stageFlags |= stageFlags;
+			MIST_ASSERT(it->descriptorType == resource.type, "Descriptor type mismatch between shader stages. Binding input to same location/binding?");
+			it->stageFlags |= resource.flags;
 			return;
 		}
 
 		VkDescriptorSetLayoutBinding layoutBinding{};
 		layoutBinding.binding = binding;
-		layoutBinding.descriptorType = type;
-		layoutBinding.descriptorCount = count;
-		layoutBinding.stageFlags = stageFlags;
+		layoutBinding.descriptorType = resource.type;
+		layoutBinding.descriptorCount = resource.count;
+		layoutBinding.stageFlags = resource.flags;
 		layoutBinding.pImmutableSamplers = nullptr;
 		bindings.push_back(layoutBinding);
 	}
@@ -610,6 +630,11 @@ namespace mist {
 			const auto& bindings = descriptorSetLayoutBindings[set];
 
 			std::vector<VkDescriptorBindingFlags> bindingFlags(bindings.size(), VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT);
+			for (size_t i = 0; i < bindings.size(); ++i) {
+				const auto& binding = bindings[i];
+				if (binding.descriptorType == VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT)
+					bindingFlags[i] = VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
+			}
 
 			VkDescriptorSetLayoutBindingFlagsCreateInfo flagsInfo{};
 			flagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
@@ -646,10 +671,10 @@ namespace mist {
 		std::shared_ptr<VulkanRenderData> renderData = context.GetRenderData(renderDataId);
 		
 #if DEBUG
-		MIST_ASSERT(shaderPushConstants.contains(name), std::string("Invalid push constants name passed: " + name));
+		MIST_ASSERT(pushConstants.contains(name), std::string("Invalid push constants name passed: " + name));
 #endif
 
-		PushConstantResource& res = shaderPushConstants[name];
+		PushConstantResource& res = pushConstants[name];
 #if DEBUG
 		if (res.size != size)
 			MIST_WARN("[" + name + "] Expected size of: " + std::to_string(res.size) + ", you passed " + std::to_string(size));

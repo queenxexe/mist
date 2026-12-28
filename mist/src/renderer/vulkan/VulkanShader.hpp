@@ -6,6 +6,7 @@
 
 namespace mist {
 	struct PreprocessInfo {
+		uint32_t subpassIndex;
 		bool depthTestingEnabled;
 		CullMode cullMode;
 		std::unordered_map<EShLanguage, std::string> shaderSources;
@@ -37,6 +38,11 @@ namespace mist {
 		VkShaderStageFlags flags;
 	};
 
+	struct InputAttachmentResource {
+		ShaderDescriptorResource resource;
+		uint32_t imageIndex;
+	};
+
 	struct VulkanShaderStage {
 		EShLanguage language;
 		VkShaderStageFlagBits stage;
@@ -60,17 +66,19 @@ namespace mist {
 
 		virtual const std::string& GetName() const override { return shaderName; }
 		virtual const CullMode GetCullMode() const override { return cullMode; }
+		virtual const uint32_t GetSubpassIndex() const override { return subpassIndex; }
 		virtual const bool IsDepthTesting() const override { return depthTestingEnabled; }
 
 		VkShaderModule CreateShaderModule(const std::vector<uint32_t>& spirv);
 		
-		const std::vector<VulkanShaderStage>& GetShaderStages() const { return shaderStages; }
-		const std::unordered_map<std::string, InputShaderResource>& GetInputResources() const { return shaderInputs; }
-		const std::unordered_map<std::string, ShaderDescriptorResource>& GetUboResources() const { return shaderUbos; }
-		const std::unordered_map<std::string, ShaderDescriptorResource>& GetStorageResources() const { return shaderStorageBuffers; }
-		const std::unordered_map<std::string, ShaderDescriptorResource>& GetTextureResources() const { return shaderTextures; }
-		const std::unordered_map<std::string, PushConstantResource>& GetPushConstantResources() const { return shaderPushConstants; }
-		const std::unordered_map<std::string, ShaderDescriptorResource>& GetShaderDescriptorResources() const { return shaderDescriptors; }
+		inline const std::vector<VulkanShaderStage>& GetShaderStages() const { return stages; }
+		inline const std::unordered_map<std::string, InputShaderResource>& GetInputResources() const { return inputs; }
+		inline const std::unordered_map<std::string, ShaderDescriptorResource>& GetUboResources() const { return ubos; }
+		inline const std::unordered_map<std::string, ShaderDescriptorResource>& GetStorageResources() const { return storageBuffers; }
+		inline const std::unordered_map<std::string, ShaderDescriptorResource>& GetTextureResources() const { return textures; }
+		inline const std::unordered_map<std::string, PushConstantResource>& GetPushConstantResources() const { return pushConstants; }
+		inline const std::unordered_map<std::string, ShaderDescriptorResource>& GetShaderDescriptorResources() const { return descriptors; }
+		inline const std::unordered_map<std::string, InputAttachmentResource>& GetInputAttachments() const { return inputAttachments; }
 		
 		const std::vector<VkDescriptorSetLayoutBinding>& GetDescriptorSetLayoutBindings(const uint32_t set) const { return descriptorSetLayoutBindings[set]; }
 		const std::vector<VkDescriptorSetLayout>& GetDescriptorSetLayouts() const { return descriptorSetLayouts; }
@@ -80,21 +88,23 @@ namespace mist {
 		uint32_t CalculateSize(const spirv_cross::Compiler& compiler, const spirv_cross::SPIRType& type);
 		VkFormat GetDescriptionFormat(const spirv_cross::Compiler& compiler, const spirv_cross::SPIRType type);
 		void Compile(const std::vector<uint32_t>& spirv, EShLanguage stage);
-		void CreateDescriptorSetLayoutBinding(uint32_t set, uint32_t binding, VkDescriptorType type, uint32_t count, VkShaderStageFlags stageFlags);
+		void CreateDescriptorSetLayoutBinding(const ShaderDescriptorResource& resource);
 		void CreateDescriptorSetLayouts();
 
 		std::string shaderName;
 		
+		uint32_t subpassIndex;
 		CullMode cullMode;
 		bool depthTestingEnabled;
 
-		std::vector<VulkanShaderStage> shaderStages;
-		std::unordered_map<std::string, PushConstantResource> shaderPushConstants;
-		std::unordered_map<std::string, InputShaderResource> shaderInputs;
-		std::unordered_map<std::string, ShaderDescriptorResource> shaderUbos;
-		std::unordered_map<std::string, ShaderDescriptorResource> shaderStorageBuffers;
-		std::unordered_map<std::string, ShaderDescriptorResource> shaderTextures;
-		std::unordered_map<std::string, ShaderDescriptorResource> shaderDescriptors;
+		std::vector<VulkanShaderStage> stages;
+		std::unordered_map<std::string, PushConstantResource> pushConstants;
+		std::unordered_map<std::string, InputShaderResource> inputs;
+		std::unordered_map<std::string, ShaderDescriptorResource> ubos;
+		std::unordered_map<std::string, ShaderDescriptorResource> storageBuffers;
+		std::unordered_map<std::string, ShaderDescriptorResource> textures;
+		std::unordered_map<std::string, ShaderDescriptorResource> descriptors;
+		std::unordered_map<std::string, InputAttachmentResource> inputAttachments;
 
 		std::vector<VkDescriptorSetLayout> descriptorSetLayouts;
 		std::vector<std::vector<VkDescriptorSetLayoutBinding>> descriptorSetLayoutBindings;

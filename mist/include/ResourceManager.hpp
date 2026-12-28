@@ -31,6 +31,7 @@ namespace mist {
 		void SetUniformBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data);
 		void SetBuffer(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const size_t size, const void* data);
 		void SetTexture(const uint8_t renderDataID, const MaterialRef& material, const std::string& name, const ImageRef& image);
+		void ForceUpdate(const uint8_t renderDataID, const MaterialRef& material);
 	private:
 		class Impl;
 		std::unique_ptr<Impl> impl;

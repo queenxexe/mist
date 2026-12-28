@@ -83,7 +83,12 @@ namespace mist {
 			data.descriptorDirty = true;
 	}
 
+	void VulkanMaterial::ForceUpdate(const uint8_t renderDataID) {
+		UpdateDescriptors(renderDataID);
+	}
+
 	void VulkanMaterial::UpdateDescriptors(const uint8_t renderDataID) {
+		VulkanContext& context = VulkanContext::GetContext();
 		std::shared_ptr<Shader> shaderData = ResourceManagerInternal::GetShader(Application::Get().GetResourceManager(), shader.id);
 		std::shared_ptr<VulkanShader> vkShader = std::dynamic_pointer_cast<VulkanShader>(shaderData);
 		VulkanMaterialRenderData& data = materialRenderData[renderDataID];
@@ -91,12 +96,15 @@ namespace mist {
 		std::vector<VkWriteDescriptorSet> writes;
 		std::vector<VkDescriptorBufferInfo> bufferInfos;
 		std::vector<VkDescriptorImageInfo> textureInfos;
+		std::vector<VkDescriptorImageInfo> inputAttachmentInfos;
 		size_t totalBufferSize = vkShader->GetUboResources().size() + vkShader->GetStorageResources().size();
 		size_t textureSize = vkShader->GetTextureResources().size();
+		size_t inputAttachmentSize = vkShader->GetInputAttachments().size();
 
 		writes.reserve(totalBufferSize + textureSize);
 		bufferInfos.reserve(totalBufferSize);
 		textureInfos.reserve(textureSize);
+		inputAttachmentInfos.reserve(inputAttachmentSize);
 
 		for (const auto& [name, resources] : vkShader->GetUboResources()) {
 			auto it = data.gpuBuffers.find(name);
@@ -173,7 +181,26 @@ namespace mist {
 			writes.push_back(write);
 		}
 
-		VulkanContext& context = VulkanContext::GetContext();
+		for (const auto& [name, resources] : vkShader->GetInputAttachments()) {
+			std::shared_ptr<VulkanRenderData> renderData = context.GetRenderData(renderDataID);
+			bool depth = renderData->GetFirstDepthAttachmentIndex() == resources.imageIndex;
+
+			VkDescriptorImageInfo imageInfo{};
+			imageInfo.imageView = renderData->GetFramebufferImageView(context.GetCurrentImageIndex(), resources.imageIndex);
+			imageInfo.imageLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			imageInfo.sampler = VK_NULL_HANDLE;
+			inputAttachmentInfos.push_back(imageInfo);
+
+			VkWriteDescriptorSet write{};
+			write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			write.dstSet = data.descriptorSets[resources.resource.set];
+			write.dstBinding = resources.resource.binding;
+			write.descriptorType = resources.resource.type;
+			write.descriptorCount = 1;
+			write.pImageInfo = &inputAttachmentInfos.back();
+			writes.push_back(write);
+		}
+
 		vkUpdateDescriptorSets(context.GetDevice(), static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
 		data.descriptorDirty = false;
 	}

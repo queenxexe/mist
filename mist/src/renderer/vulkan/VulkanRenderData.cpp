@@ -24,17 +24,39 @@ namespace mist {
 		return VulkanHelper::FindSupportedDepthStencilFormat(preferredFormat, VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
 	}
 
-	VkAttachmentDescription CreateAttachmentDescription(const FramebufferType type, const size_t index, const FramebufferTextureProperties& textureProperties) {
+	VkAttachmentDescription CreateAttachmentDescription(const FramebufferProperties& properties, const size_t index) {
+		if (properties.attachments[index].usage == FramebufferTextureUsage::OUTPUT) {
+			VkAttachmentDescription attachment {};
+			attachment.format = VulkanHelper::GetVkFormat(properties.attachments[index].textureFormat);
+			attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+			attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+			attachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+
+			attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+			attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+
+			attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+			attachment.finalLayout = VulkanHelper::GetVkAttachmentDescriptionFinalLayout(properties.type, index, properties.attachments[index].textureFormat, properties.isReadable);
+			return attachment;
+		}
+		
+		bool isDepth = VulkanHelper::IsDepthFormat(properties.attachments[index].textureFormat);
 		VkAttachmentDescription attachment {};
-		attachment.format = VulkanHelper::GetVkFormat(textureProperties.textureFormat);
+		attachment.format = VulkanHelper::GetVkFormat(properties.attachments[index].textureFormat);
 		attachment.samples = VK_SAMPLE_COUNT_1_BIT;
 		attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 		attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-		attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-		attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-		attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		attachment.finalLayout = VulkanHelper::GetVkAttachmentDescriptionFinalLayout(type, index, textureProperties.textureFormat);
 
+		attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+		attachment.stencilStoreOp = isDepth ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+
+		if (isDepth) {
+			attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+			attachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+		} else {
+			attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+			attachment.finalLayout = VulkanHelper::GetVkAttachmentDescriptionFinalLayout(properties.type, index, properties.attachments[index].textureFormat, properties.isReadable);
+		}
 		return attachment;
 	}
 
@@ -47,53 +69,139 @@ namespace mist {
 		std::vector<VkAttachmentDescription> attachments;
 		std::vector<VkAttachmentReference> colorAttachmentRefs;
 		std::vector<VkAttachmentReference> depthAttachmentRefs;
-		
-		depthAttachmentIndex = -1;
-		bool hasDepthAttachment = false;
+		VkAttachmentReference outputAttachmentRef;
 
+		firstDepthAttachmentIndex = -1;
+		bool hasDepthAttachment = false;
 		for (size_t i = 0; i < properties.attachments.size(); ++i) {
-			VkAttachmentDescription attachment = CreateAttachmentDescription(properties.type, i, properties.attachments[i]);
+			VkAttachmentDescription attachment = CreateAttachmentDescription(properties, i);
 			attachments.push_back(attachment);
 
 			VkAttachmentReference ref {};
 			ref.attachment = static_cast<uint32_t>(i);
-			if (VulkanHelper::IsDepthFormat(properties.attachments[i].textureFormat)) {
-				if (depthAttachmentIndex == -1)
-					depthAttachmentIndex = i;
+			if (properties.attachments[i].usage == FramebufferTextureUsage::DEPTH) {
+				MIST_ASSERT(VulkanHelper::IsDepthFormat(properties.attachments[i].textureFormat), "Framebuffer Texture usage set to DEPTH but is not a valid depth texture format");
+				
+				if (firstDepthAttachmentIndex == -1)
+					firstDepthAttachmentIndex = i;
 
 				ref.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 				depthAttachmentRefs.push_back(ref);
 				hasDepthAttachment = true;
-			} else {
+			} else if (properties.attachments[i].usage == FramebufferTextureUsage::COLOR) {
 				ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 				colorAttachmentRefs.push_back(ref);
+			} else {
+				outputAttachmentIndex = i;
+				ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+				outputAttachmentRef = ref;
 			}
 		}
 
+		// As there would only be one subpass at this point so can just be placed in the color attachments
+		if (!properties.isReadable)
+			colorAttachmentRefs.push_back(outputAttachmentRef);
+
 		colorAttachmentCount = static_cast<uint32_t>(colorAttachmentRefs.size());
 
+		std::vector<VkSubpassDescription> subpasses;
+		std::vector<VkSubpassDependency> dependencies;
+
+		// Write color and depth pass
 		VkSubpassDescription subpassInfo {};
 		subpassInfo.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 		subpassInfo.colorAttachmentCount = colorAttachmentCount;
 		subpassInfo.pColorAttachments = colorAttachmentRefs.data();
 		subpassInfo.pDepthStencilAttachment = hasDepthAttachment ? &depthAttachmentRefs[0] : nullptr;	// Just uses first in this case
+		subpasses.push_back(subpassInfo);
 
 		VkSubpassDependency dependency {};
 		dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
 		dependency.dstSubpass = 0;
 		dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-		dependency.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		dependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 		dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
 		dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		dependencies.push_back(dependency);
+
+		// This is here rather than within the isReadable if as requires to stay in scope
+		// otherwise pInputAttachments will become garbage memory and wrong
+		std::vector<VkAttachmentReference> inputRefs{};
+		if (properties.isReadable) {
+			MIST_ASSERT(hasDepthAttachment, "No depth attachment in renderpass but want it to be readable");
+
+			// Readable input attachment pass
+			VkSubpassDescription readSubpassInfo{};
+			readSubpassInfo.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+
+			for (const VkAttachmentReference& colorAttachment : colorAttachmentRefs) {
+				VkAttachmentReference ref{};
+				ref.attachment = colorAttachment.attachment;
+				ref.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+				inputRefs.push_back(ref);
+			}
+			
+			VkAttachmentReference depthInputRef{};
+			depthInputRef.attachment = firstDepthAttachmentIndex;
+			// depthInputRef.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			depthInputRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+			inputRefs.push_back(depthInputRef);
+			
+			readSubpassInfo.inputAttachmentCount = static_cast<uint32_t>(inputRefs.size());
+			readSubpassInfo.pInputAttachments = inputRefs.data();
+			readSubpassInfo.colorAttachmentCount = 1;
+			readSubpassInfo.pColorAttachments = &outputAttachmentRef;
+			subpasses.push_back(readSubpassInfo);
+
+			// Subpass 0 writes -> subpass 1 reads (input attachments) and writes
+			VkSubpassDependency readDependency{};
+			readDependency.srcSubpass = 0;
+			readDependency.dstSubpass = 1;
+			readDependency.srcStageMask = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			readDependency.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			readDependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			readDependency.dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			readDependency.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+			dependencies.push_back(readDependency);
+
+			// Subpass 0's depth writes -> commands after the render pass
+			VkSubpassDependency depthExternalDependency{};
+			depthExternalDependency.srcSubpass = 0;
+			depthExternalDependency.dstSubpass = VK_SUBPASS_EXTERNAL;
+			depthExternalDependency.srcStageMask = VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+			depthExternalDependency.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			depthExternalDependency.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			depthExternalDependency.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+			dependencies.push_back(depthExternalDependency);
+
+   			// Subpass 1's color output -> commands after the render pass
+   			VkSubpassDependency colorExternalDependency{};
+   			colorExternalDependency.srcSubpass = 1;
+   			colorExternalDependency.dstSubpass = VK_SUBPASS_EXTERNAL;
+   			colorExternalDependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+   			colorExternalDependency.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+   			colorExternalDependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+   			colorExternalDependency.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+   			dependencies.push_back(colorExternalDependency);
+		} else {
+			VkSubpassDependency externalDependency{};
+			externalDependency.srcSubpass = 0;
+			externalDependency.dstSubpass = VK_SUBPASS_EXTERNAL;
+			externalDependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+			externalDependency.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			externalDependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			externalDependency.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+			dependencies.push_back(externalDependency);
+		}
 
 		VkRenderPassCreateInfo renderpassInfo {};
 		renderpassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
 		renderpassInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
 		renderpassInfo.pAttachments = attachments.data();
-		renderpassInfo.subpassCount = 1;
-		renderpassInfo.pSubpasses = &subpassInfo;
-		renderpassInfo.dependencyCount = 1;
-		renderpassInfo.pDependencies = &dependency;
+		renderpassInfo.subpassCount = static_cast<uint32_t>(subpasses.size());
+		renderpassInfo.pSubpasses = subpasses.data();
+		renderpassInfo.dependencyCount = static_cast<uint32_t>(dependencies.size());
+		renderpassInfo.pDependencies = dependencies.data();
 
 		CheckVkResult(vkCreateRenderPass(context.GetDevice(), &renderpassInfo, context.GetAllocationCallbacks(), &renderPass));
 	}
@@ -156,46 +264,39 @@ namespace mist {
 	}
 
 	VkImageLayout VulkanRenderData::GetFirstFramebufferImageLayout() {
-		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[0].textureFormat);
+		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[0].textureFormat, framebufferProperties.isReadable);
+	}
+
+	VkImageLayout VulkanRenderData::GetFirstOutputFramebufferImageLayout() {
+		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[outputAttachmentIndex].textureFormat, framebufferProperties.isReadable);
 	}
 
 	VkImageLayout VulkanRenderData::GetFramebufferImageLayout(const size_t attachmentIndex) {
-		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[attachmentIndex].textureFormat);
+		return VulkanHelper::GetVkAttachmentDescriptionLayout(framebufferProperties.type, framebufferProperties.attachments[attachmentIndex].textureFormat, framebufferProperties.isReadable);
 	}
 
 	void VulkanRenderData::CreateRenderData(FramebufferProperties& properties) {
-		VulkanContext& context = VulkanContext::GetContext();
 		framebufferProperties = properties;
 		SetViewportAndScissor(properties.width, properties.height);
-
+		
 		switch(properties.type) {
-		case FramebufferType::SWAPCHAIN:
+			case FramebufferType::SWAPCHAIN:
 			CreateSwapchainFramebuffers(properties);
 			break;
-		case FramebufferType::SINGLE:
+			case FramebufferType::SINGLE:
 			CreateFramebuffers(properties);
 			break;
 		}
-
-		// Transitions all depth attachments to correct layout immediately
-		if (depthAttachmentIndex != -1) {
-			VulkanContext& context = VulkanContext::GetContext();
-			context.BeginSingleTimeCommands();
-			VkCommandBuffer cmd = context.GetTempCommandBuffer();
-			for (auto& attachments : framebufferAttachments) {
-				attachments[depthAttachmentIndex].image->TransitionLayout(cmd, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
-			}
-			context.EndSingleTimeCommands();
-		}
 	}
 
-	void VulkanRenderData::CreateAttachmentImage(const FramebufferProperties& properties, const TextureFormat& attachmentFormat, const size_t imageIndex, const size_t attachmentIndex) {
-		VulkanContext& context = VulkanContext::GetContext();
-		bool isDepthFormat = VulkanHelper::IsDepthFormat(attachmentFormat);
+	void VulkanRenderData::CreateAttachmentImage(const FramebufferProperties& properties, const FramebufferTextureProperties& attachment, const size_t imageIndex, const size_t attachmentIndex) {
+		bool isDepthFormat = VulkanHelper::IsDepthFormat(attachment.textureFormat);
 
 		VkImageUsageFlags usage = isDepthFormat ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+		if (properties.isReadable && attachment.usage != FramebufferTextureUsage::OUTPUT)
+			usage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
 
-		framebufferAttachments[imageIndex][attachmentIndex].image = std::make_shared<VulkanImage>(properties.width, properties.height, attachmentFormat, usage);
+		framebufferAttachments[imageIndex][attachmentIndex].image = std::make_shared<VulkanImage>(properties.width, properties.height, attachment.textureFormat, usage);
 		framebufferAttachments[imageIndex][attachmentIndex].isDepth = isDepthFormat;
 	}
 
@@ -221,7 +322,7 @@ namespace mist {
 				if (framebufferColorIndex == i)
 					continue;
 
-				CreateAttachmentImage(properties, properties.attachments[i].textureFormat, swapchainImageIndex, attachmentIndex);
+				CreateAttachmentImage(properties, properties.attachments[i], swapchainImageIndex, attachmentIndex);
 				attachmentIndex++;
 			}
 		}
@@ -247,16 +348,6 @@ namespace mist {
 			
 			CheckVkResult(vkCreateFramebuffer(context.GetDevice(), &framebufferInfo, context.GetAllocationCallbacks(), &framebuffers[i]));
 		}
-
-		context.BeginSingleTimeCommands();
-		VkCommandBuffer cmd = context.GetTempCommandBuffer();
-		for (size_t i = 0; i < context.GetSwapchainImageCount(); ++i) {
-			for (FramebufferAttachment& attachment : framebufferAttachments[i]) {
-				VkImageLayout targetLayout = attachment.isDepth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-				attachment.image->TransitionLayout(cmd, targetLayout);
-			}
-		}
-		context.EndSingleTimeCommands();
 	}
 
 	void VulkanRenderData::CreateFramebuffers(const FramebufferProperties& properties) {
@@ -268,7 +359,7 @@ namespace mist {
 		for (size_t imageIndex = 0; imageIndex < framebufferCount; ++imageIndex) {
 			framebufferAttachments[imageIndex].resize(properties.attachments.size());
 			for (size_t i = 0; i < properties.attachments.size(); ++i) {
-				CreateAttachmentImage(properties, properties.attachments[i].textureFormat, imageIndex, i);
+				CreateAttachmentImage(properties, properties.attachments[i], imageIndex, i);
 			}
 		}
 

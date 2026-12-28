@@ -38,7 +38,7 @@ namespace mist {
 		SetDarkThemeColors();
 
 		std::vector<mist::FramebufferTextureProperties> attachments = {
-			mist::TextureFormat::RGBA8
+			{ mist::TextureFormat::RGBA8, mist::FramebufferTextureUsage::OUTPUT }
 		};
 		mist::FramebufferProperties properties;
 		properties.type = FramebufferType::SWAPCHAIN;
@@ -131,7 +131,7 @@ namespace mist {
 	ImTextureID ImguiLayer::AddTexture(const std::shared_ptr<RenderData>& renderData) {
 		if (Application::Get().GetRenderAPI()->GetAPI() == RenderAPI::Vulkan) {
 			std::shared_ptr<VulkanRenderData> data = std::dynamic_pointer_cast<VulkanRenderData>(renderData);
-			VkDescriptorSet descriptorSet = ImGui_ImplVulkan_AddTexture(data->GetFirstFramebufferImageView(), data->GetFirstFramebufferImageLayout());
+			VkDescriptorSet descriptorSet = ImGui_ImplVulkan_AddTexture(data->GetFirstOutputFramebufferImageView(), data->GetFirstOutputFramebufferImageLayout());
 			return reinterpret_cast<ImTextureID>(descriptorSet);
 		}
 
@@ -143,7 +143,7 @@ namespace mist {
 			std::shared_ptr<VulkanRenderData> data = std::dynamic_pointer_cast<VulkanRenderData>(renderData);
 			VkDescriptorSet oldDescriptorSet = (VkDescriptorSet)(uintptr_t)id;
 			ImGui_ImplVulkan_RemoveTexture(oldDescriptorSet);
-			VkDescriptorSet newDescriptorSet = ImGui_ImplVulkan_AddTexture(data->GetFirstFramebufferImageView(), data->GetFirstFramebufferImageLayout());
+			VkDescriptorSet newDescriptorSet = ImGui_ImplVulkan_AddTexture(data->GetFirstOutputFramebufferImageView(), data->GetFirstOutputFramebufferImageLayout());
 			id = (ImTextureID)(uintptr_t)newDescriptorSet;
 		}
 	}

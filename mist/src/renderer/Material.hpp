@@ -34,6 +34,7 @@ namespace mist {
 		virtual void SetUniformData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
 		virtual void SetStorageData(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
 		virtual void SetPushConstant(const uint8_t renderDataID, const std::string& name, size_t size, const void* value) = 0;
+		virtual void ForceUpdate(const uint8_t renderDataID) = 0;
 	protected:
 		ShaderRef shader;
 	};

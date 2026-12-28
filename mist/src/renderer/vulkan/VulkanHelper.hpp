@@ -12,13 +12,11 @@ namespace mist {
 		static VkFormat FindSupportedDepthStencilFormat(VkFormat originalFormat, VkImageTiling tiling, VkFormatFeatureFlags formatFlags);
 		static bool IsColorFormatSupported(const VkFormat& format);
 		static bool IsDepthStencilFormatSupported(const VkFormat& format);
-		static bool IsDepthStencilFormat(const TextureFormat& format);
-		static bool IsDepthStencilFormat(const VkFormat& format);
 		static bool IsDepthFormat(const TextureFormat& format);
 		static bool IsDepthFormat(const VkFormat& format);
 		static bool IsColorFormat(const TextureFormat& format);
-		static VkImageLayout GetVkAttachmentDescriptionLayout(const FramebufferType type, const TextureFormat& format);
-		static VkImageLayout GetVkAttachmentDescriptionFinalLayout(const FramebufferType type, const size_t attachmentIndex, const TextureFormat& format);
+		static VkImageLayout GetVkAttachmentDescriptionLayout(const FramebufferType type, const TextureFormat& format, const bool isReadable);
+		static VkImageLayout GetVkAttachmentDescriptionFinalLayout(const FramebufferType type, const size_t attachmentIndex, const TextureFormat& format, const bool isReadable);
 		static VkFormat GetVkFormat(const TextureFormat& format);
 		static TextureFormat GetTextureFormat(const VkFormat& format);
 		static VkSamplerAddressMode GetVkTiling(const TilingMode& tiling);

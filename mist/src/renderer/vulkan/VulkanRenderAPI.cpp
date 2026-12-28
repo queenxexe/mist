@@ -84,6 +84,11 @@ namespace mist {
 		meshRenderer.iBuffer->Bind();
 	}
 
+	void VulkanRenderAPI::NextSubpass() {
+		VulkanContext& context = VulkanContext::GetContext();
+		vkCmdNextSubpass(context.GetCurrentFrameCommandBuffer(), VK_SUBPASS_CONTENTS_INLINE);
+	}
+
 	void VulkanRenderAPI::Draw(uint32_t indexCount) {
 		VulkanContext& context = VulkanContext::GetContext();
 		vkCmdDrawIndexed(context.GetCurrentFrameCommandBuffer(), indexCount, 1, 0, 0, 0);

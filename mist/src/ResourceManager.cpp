@@ -109,6 +109,10 @@ namespace mist {
 		impl->materials[material.id]->SetTexture(renderDataID, name, impl->images[image.id]);
 	}
 
+	void ResourceManager::ForceUpdate(const uint8_t renderDataID, const MaterialRef& material) {
+		impl->materials[material.id]->ForceUpdate(renderDataID);
+	}
+
 	// Very simple id creation which may have issues later or with larger projects 
 	// but will be fine for now
 	ResourceID ResourceManager::NewID() {

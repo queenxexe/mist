@@ -106,12 +106,10 @@ namespace mist {
 		dynamicState.dynamicStateCount = 2;
 		dynamicState.pDynamicStates = dynamicStates;
 
-		std::vector<VkDescriptorSetLayout> layouts = shader.GetDescriptorSetLayouts();
-
 		VkPipelineLayoutCreateInfo layoutInfo{};
 		layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-		layoutInfo.setLayoutCount = static_cast<uint32_t>(layouts.size());
-		layoutInfo.pSetLayouts = layouts.data();
+		layoutInfo.setLayoutCount = static_cast<uint32_t>(shader.GetDescriptorSetLayouts().size());
+		layoutInfo.pSetLayouts = shader.GetDescriptorSetLayouts().data();
 
 		std::vector<VkPushConstantRange> pushConstantData;
 		for (const auto& res : shader.GetPushConstantResources()) {
@@ -185,7 +183,7 @@ namespace mist {
 		pipelineInfo.pDynamicState = &dynamicState;
 		pipelineInfo.layout = pipelineLayout;
 		pipelineInfo.renderPass = renderPass;
-		pipelineInfo.subpass = 0;
+		pipelineInfo.subpass = shader.GetSubpassIndex();
 		pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
 
 		VkPipeline graphicsPipeline;

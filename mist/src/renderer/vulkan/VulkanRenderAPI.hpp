@@ -17,6 +17,7 @@ namespace mist {
 		virtual void UpdateDirectionalLight(const uint8_t renderDataID, const DirectionalLight& light) override;
 		virtual void UpdateCamera(const uint8_t renderDataID, const Camera& camera) override;
 		virtual void BindMeshRenderer(const uint8_t renderDataID, const MeshRenderer& meshRenderer) override;
+		virtual void NextSubpass() override;
 		virtual void Draw(uint32_t indexCount) override;
 		virtual void DrawFullscreen() override;
 		virtual void Resize(const uint32_t width, const uint32_t height) override;

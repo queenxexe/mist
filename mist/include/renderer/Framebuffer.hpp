@@ -13,11 +13,18 @@ namespace mist {
 		SINGLE		// Single framebuffer
 	};
 
+	enum class FramebufferTextureUsage {
+		COLOR,	// Typical color buffer that can be written to and then read from
+		DEPTH,	// Same as COLOR but for depth images
+		OUTPUT	// This is the final attachment that is written to and then displayed
+	};
+
 	struct FramebufferTextureProperties {
 		FramebufferTextureProperties() = default;
-		FramebufferTextureProperties(const TextureFormat& format) : textureFormat(format) {}
+		FramebufferTextureProperties(const TextureFormat& format, const FramebufferTextureUsage& usage) : textureFormat(format), usage(usage) {}
 
 		TextureFormat textureFormat = TextureFormat::None;
+		FramebufferTextureUsage usage = FramebufferTextureUsage::COLOR;
 	};
 
 	struct FramebufferProperties {
@@ -25,6 +32,7 @@ namespace mist {
 		uint32_t width = 1, height = 1;
 		std::vector<FramebufferTextureProperties> attachments;
 		uint32_t samples = 1;
+		bool isReadable = false;	// Allows access to input attachments so shaders can access color and depth images
 	};
 
 	class RenderData {

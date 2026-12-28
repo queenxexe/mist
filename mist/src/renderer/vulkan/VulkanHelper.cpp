@@ -81,42 +81,6 @@ namespace mist {
 		return (props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0;
 	}
 
-	bool VulkanHelper::IsDepthStencilFormat(const VkFormat& format) {
-		switch (format) {
-		case VK_FORMAT_D16_UNORM_S8_UINT:
-		case VK_FORMAT_D24_UNORM_S8_UINT:
-		case VK_FORMAT_D32_SFLOAT_S8_UINT:
-			return true;
-		default:
-			return false;
-		}
-	}
-
-	bool VulkanHelper::IsDepthStencilFormat(const TextureFormat& format) {
-		switch (format) {
-			case TextureFormat::DEPTH16_STENCIL8:
-			case TextureFormat::DEPTH24_STENCIL8:
-			case TextureFormat::DEPTH32_STENCIL8:
-				return true;
-			default:
-				return false;
-		}
-	};
-	
-	bool VulkanHelper::IsDepthFormat(const VkFormat& format) {
-		switch (format) {
-		case VK_FORMAT_D16_UNORM:
-		case VK_FORMAT_X8_D24_UNORM_PACK32:
-		case VK_FORMAT_D32_SFLOAT:
-		case VK_FORMAT_D16_UNORM_S8_UINT:
-		case VK_FORMAT_D24_UNORM_S8_UINT:
-		case VK_FORMAT_D32_SFLOAT_S8_UINT:
-			return true;
-		default:
-			return false;
-		}
-	}
-
 	bool VulkanHelper::IsColorFormat(const TextureFormat& format) {
 		switch (format) {
 			case TextureFormat::RGBA8:
@@ -158,12 +122,12 @@ namespace mist {
 		}
 	};
 
-	VkImageLayout VulkanHelper::GetVkAttachmentDescriptionLayout(const FramebufferType type, const TextureFormat& format) {
+	VkImageLayout VulkanHelper::GetVkAttachmentDescriptionLayout(const FramebufferType type, const TextureFormat& format, const bool isReadable) {
 		if (VulkanHelper::IsDepthFormat(format)) {
-			if (type == FramebufferType::SWAPCHAIN)	
-				return VulkanHelper::IsDepthStencilFormat(format) ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+			if (type == FramebufferType::SWAPCHAIN && !isReadable)	
+				return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 			
-			return VulkanHelper::IsDepthStencilFormat(format) ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
+			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 		}
 
 		if (type == FramebufferType::SWAPCHAIN)
@@ -172,14 +136,14 @@ namespace mist {
 		return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 	}
 
-	VkImageLayout VulkanHelper::GetVkAttachmentDescriptionFinalLayout(const FramebufferType type, const size_t attachmentIndex, const TextureFormat& format) {
+	VkImageLayout VulkanHelper::GetVkAttachmentDescriptionFinalLayout(const FramebufferType type, const size_t attachmentIndex, const TextureFormat& format, const bool isReadable) {
 		bool isDepth = VulkanHelper::IsDepthFormat(format);
 		
 		if (isDepth) {
-			if (type == FramebufferType::SWAPCHAIN)
+			if (type == FramebufferType::SWAPCHAIN && !isReadable)
 				return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-			return VulkanHelper::IsDepthStencilFormat(format) ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
+			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 		}
 		
 		if (type == FramebufferType::SWAPCHAIN)

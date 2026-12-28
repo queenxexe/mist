@@ -30,6 +30,7 @@ namespace mist {
 		virtual void SetUniformData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
 		virtual void SetStorageData(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
 		virtual void SetPushConstant(const uint8_t renderDataID, const std::string& name, const size_t size, const void* value) override;
+		virtual void ForceUpdate(const uint8_t renderDataID) override;
 	private:
 		void UpdateDescriptors(const uint8_t renderDataID);
 		void SetBuffer(VulkanMaterialRenderData& data, GPUBuffer& buffer, const size_t size, const void* value);
