@@ -30,14 +30,17 @@ namespace mist {
 		inline const char* GetApplicationName() { return appName; }
 		inline ResourceManager* GetResourceManager() { return &resourceManager; }
 		inline SceneManager* GetSceneManager() { return &sceneManager; }
+		inline float GetFPS() { return fps; }
 	private:
 		static Application* instance;
-		const float maxDeltaTime = 0.05f;	// Stop weird issues if the game freezes, lags, etc.
 		
 		const char* appName = "Untitled";
 		bool running = true;
 		float deltaTime = 0;
 		float time = 0;
+		float fps = 0;
+		float frameTimer = 0;
+		uint32_t frames = 0;
 		LayerStack layerStack;
 		ResourceManager resourceManager;
 		Window* window;

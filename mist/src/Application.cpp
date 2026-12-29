@@ -43,6 +43,8 @@ namespace mist {
 	void Application::Run() {
 		std::chrono::high_resolution_clock::time_point lastTime = std::chrono::high_resolution_clock::now();
 		while (running) {
+			frames++;
+
 			SDL_Event event;
 			while (SDL_PollEvent (&event)) {
 				switch (event.type) {
@@ -75,9 +77,16 @@ namespace mist {
 			}
 
 			std::chrono::high_resolution_clock::time_point currentTime = std::chrono::high_resolution_clock::now();
-			deltaTime = std::min(std::chrono::duration<float>(currentTime - lastTime).count(), maxDeltaTime);
+			deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
 			lastTime = currentTime;
+			frameTimer += deltaTime;
 			time += deltaTime;
+			
+			if (frameTimer >= 1.0f) {
+				fps = frames / frameTimer;
+				frames = 0;
+				frameTimer = 0;
+			}
 		}
 	}
 
