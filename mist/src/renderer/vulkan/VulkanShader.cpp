@@ -507,7 +507,6 @@ namespace mist {
 			res.count = 1;
 			res.flags = EShLanguageToVkStageFlags(stage);
 
-			uint32_t size = 0;
 			const spirv_cross::SPIRType& type = compiler.get_type(ubo.base_type_id);
 			res.size = static_cast<uint32_t>(compiler.get_declared_struct_size(type));
 			
