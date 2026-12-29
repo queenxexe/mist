@@ -6,6 +6,7 @@
 #include <imgui/ImguiLayer.hpp>
 #include <entt/entt.hpp>
 #include <data/RefTypes.hpp>
+#include "voxel/GenSys.hpp"
 
 namespace V {
 	class Game {
@@ -26,12 +27,14 @@ namespace V {
 	
 		float xRotation = 0;
 		float yRotation = 0;
+		bool hasResized = true;
 
 		std::shared_ptr<mist::RenderData> renderData;
 		ImTextureID framebufferID;
 		entt::entity cameraEntity;
-		mist::ImageRef skyboxImage;
 		mist::ShaderRef skyboxShader;
 		mist::MaterialRef skyboxMat;
+
+		GenSys generation;
 	};
 }
