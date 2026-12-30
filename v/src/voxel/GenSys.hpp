@@ -3,6 +3,8 @@
 #include <unordered_map>
 #include "voxel/Chunk.hpp"
 #include <data/RefTypes.hpp>
+#include <thread>
+#include <future>
 
 namespace V {
 	struct RaymarchSettings {
@@ -35,18 +37,19 @@ namespace V {
 		uint8_t renderDataID;
 		mist::ShaderRef raymarchShader;
 		mist::MaterialRef raymarchMat;
-		RaymarchSettings settings;
 	private:
+		void RunUpdate(const glm::vec3 cameraPosition);
 		bool TryUpdateChunk(const glm::ivec3 chunkCoord);
 		bool TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord);
 		void UpdateRenderData(const glm::ivec3 chunkCoord, const int slot);
 		void ClearSlot(const glm::ivec3 chunkCoord);
 		bool TryClearBadChunks(const glm::ivec3 cameraChunkCoord);
-		
+		void RegenerateRaymarcherData();
 		void UpdateRaymarcher();
+
 		uint Hash(glm::uvec3 c);
-		std::vector<glm::ivec4> GenerateGPUChunks();
-		std::vector<glm::ivec4> GenerateHashEntries(const std::vector<glm::ivec4>& gpuChunks);
+		void GenerateGPUChunks();
+		void GenerateHashEntries();
 
 		int chunkRenderDistance;
 		std::unordered_map<glm::ivec3, Chunk> loadedChunks;
@@ -55,7 +58,15 @@ namespace V {
 		std::queue<int> freeSlots;
 		std::vector<int> slotIndexes;
 
+		RaymarchSettings settings;
 		std::vector<VoxelID> voxelData;
 		std::vector<uint8_t> lightData;
+		std::vector<glm::ivec4> gpuChunks;
+		std::vector<glm::ivec4> hashEntries;
+
+		std::future<void> update;
+		std::vector<std::thread> updateRenderDataThreads;
+		bool updateRunning = false;
+		bool needUpdateRaymarcher = false;
 	};
 }

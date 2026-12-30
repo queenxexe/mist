@@ -1,7 +1,6 @@
 #include "voxel/GenSys.hpp"
 #include <Application.hpp>
 #include "voxel/VoxelData.hpp"
-#include <Log.hpp>
 
 namespace V {
 	GenSys::GenSys() {}
@@ -31,9 +30,25 @@ namespace V {
 	}
 
 	void GenSys::Update(const glm::vec3 cameraPosition) {
+		if (updateRunning) {
+			if (update.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+				return;
+
+			updateRunning = false;
+			update.get();
+			// Must be done here instead of in async as needs to happen before next render
+			UpdateRaymarcher();
+		} else {
+			updateRunning = true;
+			update = std::async(std::launch::async, [this, cameraPosition] {
+				RunUpdate(cameraPosition);
+			});
+		}
+	}
+
+	void GenSys::RunUpdate(const glm::vec3 cameraPosition) {
 		glm::ivec3 cameraChunkCoord = ChunkHelper::PositionToChunk(cameraPosition);
 		bool updateBuffers = TryClearBadChunks(cameraChunkCoord);
-		
 		for (int x = cameraChunkCoord.x - chunkRenderDistance; x < cameraChunkCoord.x + chunkRenderDistance; ++x) {
 			for (int y = cameraChunkCoord.y - chunkRenderDistance; y < cameraChunkCoord.y + chunkRenderDistance; ++y) {
 				for (int z = cameraChunkCoord.z - chunkRenderDistance; z < cameraChunkCoord.z + chunkRenderDistance; ++z) {
@@ -49,16 +64,27 @@ namespace V {
 			}
 		}
 
+		for (std::thread& t : updateRenderDataThreads)
+			t.join();
+		updateRenderDataThreads.clear();
+
 		if (updateBuffers)
-			UpdateRaymarcher();
+			RegenerateRaymarcherData();
+	}
+
+	void GenSys::RegenerateRaymarcherData() {
+		GenerateGPUChunks();
+		GenerateHashEntries();
+		settings.chunkHashSize = hashEntries.size();
+		settings.maxDistance = chunkRenderDistance * WORLD_CHUNK_SIZE;
+		needUpdateRaymarcher = true;
 	}
 
 	void GenSys::UpdateRaymarcher() {
-		std::vector<glm::ivec4> gpuChunks = GenerateGPUChunks();
-		std::vector<glm::ivec4> hashEntries = GenerateHashEntries(gpuChunks);
-		settings.chunkHashSize = hashEntries.size();
-		settings.maxDistance = chunkRenderDistance * WORLD_CHUNK_SIZE;
+		if (!needUpdateRaymarcher)
+			return;
 
+		needUpdateRaymarcher = false;
 		mist::ResourceManager* rm = mist::Application::Get().GetResourceManager();
 		rm->SetBuffer(renderDataID, raymarchMat, "VoxelData", sizeof(VoxelID) * voxelData.size(), voxelData.data());
 		rm->SetBuffer(renderDataID, raymarchMat, "LightData", sizeof(uint8_t) * lightData.size(), lightData.data());
@@ -67,17 +93,16 @@ namespace V {
 		rm->SetUniformBuffer(renderDataID, raymarchMat, "Settings", sizeof(RaymarchSettings), &settings);
 	}
 
-	std::vector<glm::ivec4> GenSys::GenerateGPUChunks() {
-		std::vector<glm::ivec4> gpuChunks;
-		gpuChunks.resize(activeSlots.size());
+	void GenSys::GenerateGPUChunks() {
+		gpuChunks.clear();
+		if(gpuChunks.size() < activeSlots.size())
+			gpuChunks.resize(activeSlots.size());
 
 		int index = 0;
 		for (const std::pair<glm::ivec3, Slot>& slot : activeSlots) {
 			gpuChunks[index] = glm::ivec4(slot.first, slot.second.slotIndex * CHUNK_VOLUME);
 			index++;
 		}
-
-		return gpuChunks;
 	}
 
 	uint GenSys::Hash(glm::uvec3 c) {
@@ -87,10 +112,12 @@ namespace V {
 			c.z * 83492791u;
 	}
 
-	std::vector<glm::ivec4> GenSys::GenerateHashEntries(const std::vector<glm::ivec4>& gpuChunks) {
+	void GenSys::GenerateHashEntries() {
 		int hashSize = mist::Math::CeilPow2(activeSlots.size() * 2);
-		std::vector<glm::ivec4> hashEntries;
-		hashEntries.resize(hashSize);
+		hashEntries.clear();
+		if (hashEntries.size() < hashSize)
+			hashEntries.resize(hashSize);
+		
 		int min = std::numeric_limits<int>::min();
 		glm::ivec4 empty = glm::ivec4(min, min, min, -1);
 		uint hashMinus = (uint)(hashSize - 1);
@@ -112,8 +139,6 @@ namespace V {
 				slot = (slot + 1) & hashMinus;
 			}
 		}
-
-		return hashEntries;
 	}
 
 	void GenSys::LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius) {
@@ -164,16 +189,21 @@ namespace V {
 		int startIndex = slotIndexes.at(slot);
 		Chunk& chunk = loadedChunks.at(chunkCoord);
 
-		for (int x = 0; x < CHUNK_SIZE; ++x) {
-			for (int y = 0; y < CHUNK_SIZE; ++y) {
-				for (int z = 0; z < CHUNK_SIZE; ++z) {
-					glm::ivec3 voxel = glm::ivec3(x,y,z);
-					int index = ChunkHelper::GetFlattenedIndex(voxel);
-					voxelData[startIndex + index] = chunk.chunkData.Get(voxel);
-					lightData[startIndex + index] = chunk.lightData[index];
+		std::span<VoxelID> voxelDataSpan(voxelData.data() + startIndex, CHUNK_VOLUME);
+		std::span<uint8_t> lightDataSpan(lightData.data() + startIndex, CHUNK_VOLUME);
+
+		updateRenderDataThreads.emplace_back([voxelDataSpan, lightDataSpan, &chunk] {
+			for (int x = 0; x < CHUNK_SIZE; ++x) {
+				for (int y = 0; y < CHUNK_SIZE; ++y) {
+					for (int z = 0; z < CHUNK_SIZE; ++z) {
+						glm::ivec3 voxel = glm::ivec3(x,y,z);
+						int index = ChunkHelper::GetFlattenedIndex(voxel);
+						voxelDataSpan[index] = chunk.chunkData.Get(voxel);
+						lightDataSpan[index] = chunk.lightData[index];
+					}
 				}
 			}
-		}
+		});
 	}
 
 	void GenSys::ClearSlot(const glm::ivec3 chunkCoord) {
