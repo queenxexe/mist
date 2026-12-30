@@ -37,35 +37,16 @@ namespace mistEditor {
 		mist::Camera& sceneCamera = sm->AddComponent<mist::SceneCamera>(sceneCameraEntity, sceneCameraT);
 		sceneCamera.SetPerspectiveCamera(1280, 720);
 
+		mist::ImageRef albedo = rm->CreateImage("assets/textures/FRatBase.png");
 		testShader = rm->CreateShader(mist::Utils::GetEngineShaderPath("lambert"));
 		material = rm->CreateMaterial(testShader);
+		rm->SetTexture(renderData->GetRenderDataID(), material, "albedo", albedo);
 
-		testMeshes = mist::Importer::ImportMeshes("assets/models/LightCycle.obj", true);
+		testMeshes = mist::Importer::ImportMeshes("assets/models/Rat.fbx", true);
 		{
 			const entt::entity triEntity = sm->CreateEntity();
 			mist::Transform& testT = sm->AddComponent<mist::Transform>(triEntity, glm::vec3(-2, 0, 0), glm::quat_identity<float, glm::defaultp>(), glm::vec3(1.0f));
 			sm->AddComponent<mist::MeshRenderer>(triEntity, testT, testMeshes[0]);
-			sm->AddComponent<mist::MaterialRef>(triEntity, material);
-		}
-
-		std::vector<mist::Vertex> verts = {
-			{{ -1.0f, -1.0f, 0.0f }, {0,0,0}},
-			{{ -1.0f,  1.0f, 0.0f }, {0,0,0}},
-			{{  1.0f, -1.0f, 0.0f }, {0,0,0}},
-			{{  1.0f,  1.0f, 0.0f }, {0,0,0}}
-		};
-		
-		std::vector<uint32_t> indices = {
-			0, 1, 2,
-			3, 2, 1
-		};
-		
-		std::shared_ptr<mist::Mesh> testMesh = std::make_shared<mist::Mesh>(verts, indices);
-		testMesh->GenerateNormals();
-		{
-			const entt::entity triEntity = sm->CreateEntity();
-			mist::Transform& testT = sm->AddComponent<mist::Transform>(triEntity, glm::vec3(2, 0, 0));
-			sm->AddComponent<mist::MeshRenderer>(triEntity, testT, testMesh);
 			sm->AddComponent<mist::MaterialRef>(triEntity, material);
 		}
 
@@ -96,7 +77,6 @@ namespace mistEditor {
 	void SceneWindow::Cleanup() {}
 
 	void SceneWindow::OnEditorUpdate() {
-		mist::RenderAPI* renderAPI = mist::Application::Get().GetRenderAPI();
 		mist::SceneManager* sm = mist::Application::Get().GetSceneManager();
 		float delta = mist::Application::Get().GetDeltaTime();
 
@@ -190,8 +170,8 @@ namespace mistEditor {
 		sm->SubmitActiveScene(firstPassID);
 		renderAPI->NextSubpass();
 		// sm->SubmitActiveSceneFullscreen(firstPassID, invertMat);
-		sm->SubmitActiveSceneFullscreen(firstPassID, depthViewMat);
-		// sm->SubmitActiveSceneFullscreen(firstPassID, viewMat);
+		// sm->SubmitActiveSceneFullscreen(firstPassID, depthViewMat);
+		sm->SubmitActiveSceneFullscreen(firstPassID, viewMat);
 		renderAPI->EndRenderPass();
 	}
 

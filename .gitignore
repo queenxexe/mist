@@ -20,3 +20,4 @@ vcpkg_installed/*
 v/assets/HDR
 editor/assets/HDR
 editor/assets/models
+editor/assets/textures

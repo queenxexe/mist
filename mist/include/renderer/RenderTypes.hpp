@@ -79,7 +79,7 @@ namespace mist {
 		int width;
 		int height;
 		int channels;
-		float* pixels;
+		void* pixels;
 		TilingMode tilingMode;
 		TextureFormat format;
 	};

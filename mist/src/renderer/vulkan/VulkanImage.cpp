@@ -9,7 +9,7 @@
 
 namespace mist {
 	VulkanImage::VulkanImage(const std::string& path, const TextureFormat desiredFormat, const TilingMode tiling) {
-		data = Importer::ImportImage(path);
+		data = Importer::ImportImage(path, desiredFormat);
 		data.tilingMode = tiling;
 		data.format = desiredFormat;
 		usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
