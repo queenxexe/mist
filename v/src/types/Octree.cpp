@@ -50,6 +50,48 @@ namespace V {
 
 	Octree::Octree(const uint32_t size) : size(size), nodeCount(1), nodes({ Node(VoxelID::NONE) }) {}
 
+	Octree::~Octree() {}
+
+	Octree::Octree(Octree&& other) noexcept {
+		nodeCount = other.nodeCount;
+		size = other.size;
+		nodes = std::move(other.nodes);
+
+		other.nodes.clear();
+		other.size = 0;
+		other.nodeCount = 0;
+	}
+
+	Octree& Octree::operator=(Octree&& other) noexcept {
+		if (this == &other)
+			return *this;
+
+		nodeCount = other.nodeCount;
+		size = other.size;
+		nodes = std::move(other.nodes);
+
+		other.nodes.clear();
+		other.size = 0;
+		other.nodeCount = 0;
+		return *this;
+	}
+
+	Octree::Octree(const Octree& other) {
+		size = other.size;
+		nodes = other.nodes;
+		nodeCount = other.nodeCount;
+	}
+
+	Octree& Octree::operator=(const Octree& other) {
+		if (this == &other)
+			return *this;
+
+		size = other.size;
+		nodes = other.nodes;
+		nodeCount = other.nodeCount;
+		return *this;
+	}
+
 	uint32_t Octree::GetNodeCount() const {
 		return nodeCount;
 	}
@@ -63,20 +105,23 @@ namespace V {
 			return false;
 
 		uint32_t nodeIndex = 0;
-		for (uint32_t bit = GetMaxDepth() - 1; bit >= 0; bit--) {
-			Node& node = nodes[nodeIndex];
+		for (int bit = GetMaxDepth() - 1; bit >= 0; bit--) {
+			Node& node = nodes.at(nodeIndex);
 
 			if (node.IsLeaf()) {
-				uint32_t firstChild = AllocateChildren();
-				VoxelID existing = node.GetValue();
+				const VoxelID old = node.GetValue();
+				const uint32_t firstChild = AllocateChildren();
 				for (uint32_t i = 0; i < 8; i++)
-					nodes[firstChild + i] = Node(existing);
+					nodes.at(firstChild + i).SetValue(old);
 
-				node.SetBranch(0xFF, firstChild);
+				nodes.at(nodeIndex).SetBranch(0xFF, firstChild);
 			}
+
+			uint32_t child = GetChildIndex(voxel, bit);
+			nodeIndex = nodes.at(nodeIndex).GetFirstChild() + child;
 		}
 
-		nodes[nodeIndex] = Node(value);
+		nodes.at(nodeIndex).SetValue(value);
 		return true;
 	}
 
@@ -87,38 +132,40 @@ namespace V {
 	}
 	
 	bool Octree::InsertBoxRecursive(const uint32_t nodeIndex, const glm::ivec3 nodeMin, const uint32_t nodeSize, const glm::ivec3 min, const glm::ivec3 max, const VoxelID value) {
-		glm::ivec3 nodeMax = nodeMin + glm::ivec3(nodeSize);
+		const glm::ivec3 nodeMax = nodeMin + glm::ivec3(nodeSize);
 		if (!BoxIntersectsBox(min, max, nodeMin, nodeMax))
 			return false;
 
-		Node& node = nodes[nodeIndex];
+		Node& node = nodes.at(nodeIndex);
 		if (node.IsLeaf()) {
 			if (node.IsEqual(value))
 				return false;
 
 			if (nodeSize == 1 || BoxContainsBox(min, max, nodeMin, nodeMax)) {
-				node = Node(value);
+				node.SetValue(value);
 				return true;
 			}
 
-			VoxelID old = node.GetValue();
-			uint32_t firstChild = AllocateChildren();
+			const VoxelID old = node.GetValue();
+			const uint32_t firstChild = AllocateChildren();
 			for (uint32_t i = 0; i < 8; i++)
-				nodes[firstChild + i] = Node(old);
+				nodes.at(firstChild + i).SetValue(old);
 
-			node.SetBranch(0xFF, firstChild);
+			nodes.at(nodeIndex).SetBranch(0xFF, firstChild);
 		}
 
 		bool changed = false;
-		uint32_t childSize = nodeSize >> 1;
+		const uint32_t childSize = nodeSize >> 1;
+		const glm::ivec3 childSizeVec = glm::ivec3(childSize);
+		const uint32_t firstChildIndex = nodes.at(nodeIndex).GetFirstChild();
 		for (uint32_t i = 0; i < 8; i++) {
-			glm::ivec3 childMin = nodeMin + glm::ivec3(childSize) * glm::ivec3(
+			glm::ivec3 childMin = nodeMin + childSizeVec * glm::ivec3(
 				(i >> 0) & 1,
 				(i >> 1) & 1,
 				(i >> 2) & 1
 			);
 
-			changed |= InsertBoxRecursive(node.GetFirstChild() + i, childMin, childSize, min, max, value);
+			changed |= InsertBoxRecursive(firstChildIndex + i, childMin, childSize, min, max, value);
 		}
 
 		if (changed && CanCollapse(nodeIndex))
@@ -133,46 +180,48 @@ namespace V {
 	}
 
 	bool Octree::InsertSphereRecursive(const uint32_t nodeIndex, const glm::ivec3 centerVoxel, const glm::ivec3 nodeMin, const uint32_t nodeSize, const uint32_t radiusSquared, const VoxelID value) {
-		glm::ivec3 nodeMax = nodeMin + glm::ivec3(nodeSize);
+		const glm::ivec3 nodeMax = nodeMin + glm::ivec3(nodeSize);
 		if (!SphereIntersectsBox(centerVoxel, radiusSquared, nodeMin, nodeMax))
 			return false;
 
-		Node& node = nodes[nodeIndex];
+		Node& node = nodes.at(nodeIndex);
 		if (node.IsLeaf()) {
 			if (node.IsEqual(value))
 				return false;
 
 			if (SphereContainsBox(centerVoxel, radiusSquared, nodeMin, nodeMax)) {
-				node = Node(value);
+				node.SetValue(value);
 				return true;
 			}
 
 			if (nodeSize == 1) {
-				if (mist::Math::DistanceSq(nodeMin, centerVoxel) <= radiusSquared) {
-					node = Node(value);
+				if (glm::distance2((glm::vec3)nodeMin, (glm::vec3)centerVoxel) <= radiusSquared) {
+					node.SetValue(value);
 					return true;
 				}
 				return false;
 			}
 
-			VoxelID old = node.GetValue();
-			uint32_t firstChild = AllocateChildren();
+			const VoxelID old = node.GetValue();
+			const uint32_t firstChild = AllocateChildren();
 			for (uint32_t i = 0; i < 8; i++)
-				nodes[firstChild + i] = Node(old);
+				nodes.at(firstChild + i).SetValue(old);
 
-			node.SetBranch(0xFF, firstChild);
+			nodes.at(nodeIndex).SetBranch(0xFF, firstChild);
 		}
 
 		bool changed = false;
-		uint32_t childSize = nodeSize >> 1;
+		const uint32_t childSize = nodeSize >> 1;
+		const glm::ivec3 childSizeVec = glm::ivec3(childSize);
+		const uint32_t firstChildIndex = nodes.at(nodeIndex).GetFirstChild();
 		for (uint32_t i = 0; i < 8; i++) {
-			glm::ivec3 childMin = nodeMin + glm::ivec3(childSize) * glm::ivec3(
+			glm::ivec3 childMin = nodeMin + childSizeVec * glm::ivec3(
 				(i >> 0) & 1,
 				(i >> 1) & 1,
 				(i >> 2) & 1
 			);
 
-			changed |= InsertSphereRecursive(node.GetFirstChild() + i, centerVoxel, childMin, childSize, radiusSquared, value);
+			changed |= InsertSphereRecursive(firstChildIndex + i, centerVoxel, childMin, childSize, radiusSquared, value);
 		}
 
 		if (changed && CanCollapse(nodeIndex))
@@ -187,21 +236,21 @@ namespace V {
 
 		uint32_t nodeIndex = 0;
 		for (uint32_t bit = GetMaxDepth() - 1; bit >= 0; bit--) {
-			const Node& node = nodes[nodeIndex];
+			const Node& node = nodes.at(nodeIndex);
 
 			if (node.IsLeaf())
 				return node.GetValue();
 
-			int child = GetChildIndex(voxel, bit);
+			const int child = GetChildIndex(voxel, bit);
 			nodeIndex = node.GetFirstChild() + child;
 		}
 
-		return nodes[nodeIndex].GetValue();
+		return nodes.at(nodeIndex).GetValue();
 	}
 
 	bool Octree::SphereIntersectsBox(const glm::ivec3 center, const uint32_t radiusSq, const glm::ivec3 boxMin, const glm::ivec3 boxMax) {
 		glm::ivec3 closest = glm::clamp(center, boxMin, boxMax);
-		return mist::Math::DistanceSq(closest, center) <= radiusSq;
+		return glm::distance2((glm::vec3)closest, (glm::vec3)center) <= radiusSq;
 	}
 
 	bool Octree::SphereContainsBox(const glm::ivec3 center, const uint32_t radiusSq, const glm::ivec3 boxMin, const glm::ivec3 boxMax) {
@@ -213,7 +262,7 @@ namespace V {
 						y == 0 ? boxMin.y : boxMax.y,
 						z == 0 ? boxMin.z : boxMax.z
 					);
-					if (mist::Math::DistanceSq(corner, center) > radiusSq)
+					if (glm::distance2((glm::vec3)corner, (glm::vec3)center) > radiusSq)
 						return false;
 				}
 			}
@@ -230,13 +279,13 @@ namespace V {
 	}
 
 	bool Octree::CanCollapse(const uint32_t nodeIndex) {
-		Node& node = nodes[nodeIndex];
+		Node& node = nodes.at(nodeIndex);
 		if (node.IsLeaf())
 			return true;
 
-		VoxelID firstValue = nodes[node.GetFirstChild()].GetValue();
+		const VoxelID firstValue = nodes.at(node.GetFirstChild()).GetValue();
 		for (uint32_t i = 1; i < 8; i++) {
-			Node& child = nodes[node.GetFirstChild() + i];
+			Node& child = nodes.at(node.GetFirstChild() + i);
 			if (!child.IsLeaf() || !child.IsEqual(firstValue))
 				return false;
 		}
@@ -248,20 +297,21 @@ namespace V {
 	}
 	
 	bool Octree::CompressNode(const uint32_t nodeIndex) {
-		Node& node = nodes[nodeIndex];
+		Node& node = nodes.at(nodeIndex);
 
 		if (node.IsLeaf())
 			return true;
 
+		const uint32_t firstChildIndex = node.GetFirstChild();
 		bool canCollapse = true;
 		VoxelID firstValue = VoxelID::NONE;
 		for (int i = 0; i < 8; i++) {
-			int childIndex = node.GetFirstChild() + i;
+			int childIndex = firstChildIndex + i;
 
 			if (!CompressNode(childIndex))
 				canCollapse = false;
 
-			Node& child = nodes[childIndex];
+			Node& child = nodes.at(childIndex);
 
 			if (!child.IsLeaf())
 				canCollapse = false;
@@ -274,7 +324,7 @@ namespace V {
 		}
 
 		if (canCollapse) {
-			nodes[nodeIndex] = Node(firstValue);
+			nodes.at(nodeIndex).SetValue(firstValue);
 			return true;
 		}
 
@@ -282,7 +332,8 @@ namespace V {
 	}
 
 	void Octree::Expand() {
-		uint32_t newSize = glm::max(INITIAL_EDIT_SIZE * 2, glm::min((uint32_t)nodes.size() * 2, GetMaxNodeCount(GetMaxDepth())));
+		const uint32_t required = nodeCount + 8;
+		uint32_t newSize = glm::max(required, INITIAL_EDIT_SIZE * 2, (uint32_t)nodes.size() * 2);
 		nodes.resize(newSize);
 	}
 
@@ -295,21 +346,10 @@ namespace V {
 		return firstChild;
 	}
 
-	uint32_t Octree::GetChildIndex(const glm::ivec3 voxel, const uint32_t bit) const {
+	uint32_t Octree::GetChildIndex(const glm::ivec3 voxel, const int bit) const {
 		return 
 			(((voxel.x >> bit) & 1) << 0) |
 			(((voxel.y >> bit) & 1) << 1) |
 			(((voxel.z >> bit) & 1) << 2);
-	}
-
-	uint32_t Octree::GetMaxNodeCount(const uint32_t depth) const {
-		uint32_t total = 0;
-		uint32_t levelNodes = 1;
-
-		for (uint32_t i = 0; i <= depth; i++) {
-			total += levelNodes;
-			levelNodes *= 8;
-		}
-		return total;
 	}
 }

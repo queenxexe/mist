@@ -25,6 +25,13 @@ namespace V {
 	struct Octree {
 	public:
 		Octree(const uint32_t size);
+		~Octree();
+
+		Octree(Octree&& other) noexcept;
+		Octree& operator=(Octree&& other) noexcept;
+
+		Octree(const Octree& other);
+		Octree& operator=(const Octree& other);
 
 		bool Insert(const glm::ivec3 voxel, const VoxelID value);
 		bool InsertBox(const glm::ivec3 min, const glm::ivec3 max, const VoxelID value);
@@ -52,8 +59,7 @@ namespace V {
 		void Expand();
 		uint32_t AllocateChildren();
 		
-		uint32_t GetChildIndex(const glm::ivec3 voxel, const uint32_t bit) const;
-		uint32_t GetMaxNodeCount(const uint32_t depth) const;
+		uint32_t GetChildIndex(const glm::ivec3 voxel, const int bit) const;
 
 		uint32_t nodeCount;
 		uint32_t size;
