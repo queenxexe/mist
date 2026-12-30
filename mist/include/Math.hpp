@@ -32,8 +32,6 @@ namespace mist {
 		static bool AnyLess(const glm::ivec3 vec, const uint32_t value);
 		static bool AnyGreaterOrEqual(const glm::ivec3 vec, const uint32_t value);
 
-		static uint32_t DistanceSq(const glm::ivec3 a, const glm::ivec3 b);
-
 		static int CeilPow2(int x);
 	};
 }

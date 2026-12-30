@@ -690,9 +690,3 @@ TEST(MistTest, MathAll) {
 		EXPECT_FALSE(mist::Math::AllGreaterOrEqual(a, b));
 	}
 }
-
-TEST(MistTest, MathDistance) {
-	glm::ivec3 a(2,2,2);
-	glm::ivec3 b(5,5,5);
-	EXPECT_EQ(mist::Math::DistanceSq(a, b), 27);
-}

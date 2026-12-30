@@ -33,15 +33,6 @@ namespace mist {
 		return vec.x >= value || vec.y >= value || vec.z >= value;
 	}
 
-	uint32_t Math::DistanceSq(const glm::ivec3 a, const glm::ivec3 b) {
-		glm::ivec3 d = a - b;
-		// Cant do glm::dot() here as it doesnt accept ivec3 as a parameter
-		return
-			d.x * d.x +
-			d.y * d.y +
-			d.z * d.z;
-	}
-
 	int Math::CeilPow2(int x) {
 		x--;
 		x |= x >> 1;
