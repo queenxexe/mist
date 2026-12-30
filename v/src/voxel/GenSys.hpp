@@ -17,9 +17,9 @@ namespace V {
 	struct Slot {
 	public:
 		Slot() {}
-		Slot(uint slotIndex, uint version) : slotIndex(slotIndex), version(version) {}
+		Slot(int slotIndex, uint version) : slotIndex(slotIndex), version(version) {}
 
-		uint slotIndex;
+		int slotIndex;
 		uint version;
 	};
 
@@ -29,7 +29,7 @@ namespace V {
 
 		void LoadShader();
 		void InitializeSlots(const int chunkRenderDistance);
-		void Update(const glm::vec3 cameraPosition, const int chunkRenderDistance);
+		void Update(const glm::vec3 cameraPosition);
 		void LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius);
 
 		uint8_t renderDataID;
@@ -38,20 +38,21 @@ namespace V {
 		RaymarchSettings settings;
 	private:
 		bool TryUpdateChunk(const glm::ivec3 chunkCoord);
-		bool TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord, const int chunkRenderDistance);
+		bool TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord);
 		void UpdateRenderData(const glm::ivec3 chunkCoord, const int slot);
 		void ClearSlot(const glm::ivec3 chunkCoord);
-		bool TryClearBadChunks(const glm::ivec3 cameraChunkCoord, const int chunkRenderDistance);
+		bool TryClearBadChunks(const glm::ivec3 cameraChunkCoord);
 		
-		void UpdateRaymarcher(const int chunkRenderDistance);
-		uint Hash(glm::ivec3 c);
+		void UpdateRaymarcher();
+		uint Hash(glm::uvec3 c);
 		std::vector<glm::ivec4> GenerateGPUChunks();
 		std::vector<glm::ivec4> GenerateHashEntries(const std::vector<glm::ivec4>& gpuChunks);
 
+		int chunkRenderDistance;
 		std::unordered_map<glm::ivec3, Chunk> loadedChunks;
 		
 		std::unordered_map<glm::ivec3, Slot> activeSlots;
-		std::queue<uint> freeSlots;
+		std::queue<int> freeSlots;
 		std::vector<int> slotIndexes;
 
 		std::vector<VoxelID> voxelData;

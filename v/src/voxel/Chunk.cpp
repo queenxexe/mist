@@ -13,12 +13,4 @@ namespace V {
 	uint ChunkHelper::GetFlattenedIndex(const glm::ivec3 voxel) {
 		return voxel.x + voxel.y * CHUNK_SIZE + voxel.z * CHUNK_SIZE * CHUNK_SIZE;
 	}
-
-	bool ChunkHelper::WithinRange(const glm::ivec3 a, const glm::ivec3 b, int range) {
-		glm::ivec3 offset = b - a;
-		return 
-			offset.x < range &&
-			offset.y < range &&
-			offset.z < range;
-	}
 }

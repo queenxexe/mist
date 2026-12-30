@@ -23,6 +23,5 @@ namespace V {
 	public:
 		static glm::ivec3 PositionToChunk(const glm::vec3 position);
 		static uint GetFlattenedIndex(const glm::ivec3 voxel);
-		static bool WithinRange(const glm::ivec3 a, const glm::ivec3 b, const int range);
 	};
 }

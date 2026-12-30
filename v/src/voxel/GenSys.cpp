@@ -16,6 +16,7 @@ namespace V {
 		int playerRenderDistance = chunkRenderDistance * 2;
 		int playerRenderVolume = playerRenderDistance * playerRenderDistance * playerRenderDistance;
 
+		activeSlots.reserve(playerRenderVolume);
 		for (int i = 0; i < playerRenderVolume; ++i)
 			freeSlots.push(i);
 
@@ -25,11 +26,13 @@ namespace V {
 
 		voxelData.resize(CHUNK_VOLUME * playerRenderVolume);
 		lightData.resize(CHUNK_VOLUME * playerRenderVolume);
+
+		this->chunkRenderDistance = chunkRenderDistance;
 	}
 
-	void GenSys::Update(const glm::vec3 cameraPosition, const int chunkRenderDistance) {
+	void GenSys::Update(const glm::vec3 cameraPosition) {
 		glm::ivec3 cameraChunkCoord = ChunkHelper::PositionToChunk(cameraPosition);
-		bool updateBuffers = TryClearBadChunks(cameraChunkCoord, chunkRenderDistance);
+		bool updateBuffers = TryClearBadChunks(cameraChunkCoord);
 		
 		for (int x = cameraChunkCoord.x - chunkRenderDistance; x < cameraChunkCoord.x + chunkRenderDistance; ++x) {
 			for (int y = cameraChunkCoord.y - chunkRenderDistance; y < cameraChunkCoord.y + chunkRenderDistance; ++y) {
@@ -41,16 +44,16 @@ namespace V {
 						continue;
 					}
 
-					updateBuffers |= TryAddChunk(coord, cameraChunkCoord, chunkRenderDistance);
+					updateBuffers |= TryAddChunk(coord, cameraChunkCoord);
 				}
 			}
 		}
 
 		if (updateBuffers)
-			UpdateRaymarcher(chunkRenderDistance);
+			UpdateRaymarcher();
 	}
 
-	void GenSys::UpdateRaymarcher(const int chunkRenderDistance) {
+	void GenSys::UpdateRaymarcher() {
 		std::vector<glm::ivec4> gpuChunks = GenerateGPUChunks();
 		std::vector<glm::ivec4> hashEntries = GenerateHashEntries(gpuChunks);
 		settings.chunkHashSize = hashEntries.size();
@@ -77,7 +80,7 @@ namespace V {
 		return gpuChunks;
 	}
 
-	uint GenSys::Hash(glm::ivec3 c) {
+	uint GenSys::Hash(glm::uvec3 c) {
 		return 
 			c.x * 73856093u ^
 			c.y * 19349663u ^
@@ -98,8 +101,8 @@ namespace V {
 		for (int i = 0; i < gpuChunks.size(); ++i) {
 			glm::ivec4 chunk = gpuChunks[i];
 			glm::ivec3 chunkCoord = glm::ivec3(chunk.x, chunk.y, chunk.z);
+			uint slot = Hash((glm::uvec3)chunk) & hashMinus;
 
-			uint slot = Hash(chunk) & hashMinus;
 			while (true) {
 				if (hashEntries[slot].w == -1) {
 					hashEntries[slot] = glm::ivec4(chunkCoord, i);
@@ -121,8 +124,9 @@ namespace V {
 					glm::ivec3 newCoord = glm::ivec3(x, y, z);
 					if (!loadedChunks.contains(newCoord)) {
 						loadedChunks.emplace(newCoord, Chunk(newCoord));
-						if (newCoord.x % 2 == 0 && newCoord.y == -1)
+						if (newCoord.x % 2 == 0 && newCoord.y == -1 && newCoord.z % 2 == 0)
 							loadedChunks.at(newCoord).chunkData.InsertBox(glm::ivec3(0), glm::ivec3(CHUNK_SIZE), VoxelID::DIRT);
+							// loadedChunks.at(newCoord).chunkData.InsertSphere(glm::ivec3(16, 16, 16), 8, VoxelID::DIRT);	Sphere insert is broken lol
 						// if (newCoord.y == -1)
 						// 	loadedChunks.at(newCoord).chunkData.InsertBox(glm::ivec3(0), glm::ivec3(CHUNK_SIZE), VoxelID::DIRT);
 					}
@@ -136,18 +140,19 @@ namespace V {
 		Slot& slot = activeSlots.at(chunkCoord);
 		if (chunk.version != slot.version) {
 			UpdateRenderData(chunkCoord, slot.slotIndex);
+			slot.version = chunk.version;
 			return true;
 		}
 
 		return false;
 	}
 
-	bool GenSys::TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord, const int chunkRenderDistance) {
-		if (freeSlots.size() == 0 || !ChunkHelper::WithinRange(chunkCoord, cameraChunkCoord, chunkRenderDistance))
+	bool GenSys::TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord) {
+		float dist = glm::distance((glm::vec3)chunkCoord, (glm::vec3)cameraChunkCoord);
+		if (freeSlots.size() == 0 || dist > chunkRenderDistance)
 			return false;
 
 		Chunk& chunk = loadedChunks.at(chunkCoord);
-
 		uint slotIndex = freeSlots.front();
 		freeSlots.pop();
 		activeSlots[chunkCoord] = Slot(slotIndex, chunk.version);
@@ -156,7 +161,7 @@ namespace V {
 	}
 
 	void GenSys::UpdateRenderData(const glm::ivec3 chunkCoord, const int slot) {
-		int startIndex = slotIndexes[slot];
+		int startIndex = slotIndexes.at(slot);
 		Chunk& chunk = loadedChunks.at(chunkCoord);
 
 		for (int x = 0; x < CHUNK_SIZE; ++x) {
@@ -176,11 +181,12 @@ namespace V {
 		activeSlots.erase(chunkCoord);
 	}
 
-	bool GenSys::TryClearBadChunks(const glm::ivec3 cameraChunkCoord, const int chunkRenderDistance) {
+	bool GenSys::TryClearBadChunks(const glm::ivec3 cameraChunkCoord) {
 		std::vector<glm::ivec3> toRemove;
 
 		for (const std::pair<glm::ivec3, Slot>& slot : activeSlots) {
-			if (!ChunkHelper::WithinRange(slot.first, cameraChunkCoord, chunkRenderDistance)) {
+			float dist = glm::distance((glm::vec3)slot.first, (glm::vec3)cameraChunkCoord);
+			if (dist > chunkRenderDistance) {
 				toRemove.push_back(slot.first);
 				continue;
 			}

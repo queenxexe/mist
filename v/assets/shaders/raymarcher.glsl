@@ -87,7 +87,7 @@ int findChunk(ivec3 chunk) {
 	// Reduced from 32 to 8 probes and seems to function fine if render 
 	// range is increased and start seeing issues try raising this again
 	// to 16 or even 32 again as that is the trade off
-	for(uint i = 0; i < 8; i++) {
+	for(uint i = 0; i < 16; i++) {
 		ivec4 entry = chunkHash.Data[slot];
 
 		if(entry.w == -1)
@@ -136,6 +136,13 @@ void stepDDA(inout ivec3 voxel, inout vec3 sideDist, inout float dist, vec3 delt
 	dist = nextDist;
 }
 
+bool isEqual(ivec3 a, ivec3 b) {
+	return 
+		a.x == b.x &&
+		a.y == b.y &&
+		a.z == b.z;
+}
+
 bool DDA(vec3 origin, vec3 direction, out vec4 hitColor) {
 	ivec3 voxel = worldPositionToVoxel(origin);
 	ivec3 vStep = (ivec3)sign(direction);
@@ -147,25 +154,17 @@ bool DDA(vec3 origin, vec3 direction, out vec4 hitColor) {
 	int voxelOffset = getVoxelOffset(chunk);
 
 	while (dist < settings.MaxDistance) {
-		if (voxelOffset < 0) {
-			stepDDA(voxel, sideDist, dist, deltaDist, vStep);
-			voxelOffset = getVoxelOffset(worldVoxelToChunk(voxel));
-			continue;
-		}
-
-		Voxel v = getVoxel(voxel, voxelOffset);
-		if (isVisible(v)) {
-			hitColor = vec4(1,1,1,1);
-			return true;
+		if (voxelOffset >= 0) {
+			Voxel v = getVoxel(voxel, voxelOffset);
+			if (isVisible(v)) {
+				hitColor = vec4(1,1,1,1);
+				return true;
+			}
 		}
 
 		stepDDA(voxel, sideDist, dist, deltaDist, vStep);
 		ivec3 newChunk = worldVoxelToChunk(voxel);
-		bool diff = 
-			newChunk.x != chunk.x ||
-			newChunk.y != chunk.y ||
-			newChunk.z != chunk.z;
-
+		bool diff = !isEqual(newChunk, chunk);
 		if (diff) {
 			chunk = newChunk;
 			voxelOffset = getVoxelOffset(chunk);
@@ -178,7 +177,6 @@ bool DDA(vec3 origin, vec3 direction, out vec4 hitColor) {
 
 void main() {
 	vec2 uv = inUV;
-	// uv.y = 1.0 - uv.y;
 	uv = uv * 2 - 1;
 	vec4 clipPos = vec4(uv, 0, 1);
 	vec4 viewPos = IPMatrix * clipPos;

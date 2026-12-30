@@ -1,7 +1,7 @@
 #include "Game.hpp"
 #include <Application.hpp>
 
-#define RENDER_DISTANCE 4
+#define RENDER_DISTANCE 8
 
 namespace V {
 	Game::Game(mist::ImguiLayer* layer) : parent(layer) {}
@@ -112,7 +112,7 @@ namespace V {
 
 		// World
 		generation.LoadAnyChunksAroundPosition(transform.position, RENDER_DISTANCE);
-		generation.Update(transform.position, RENDER_DISTANCE);
+		generation.Update(transform.position);
 	}
 
 	void Game::Resize(const uint32_t& x, const uint32_t& y) {
