@@ -12,19 +12,19 @@ namespace V {
 		continentalness.noise.persistence = 0.6f;
 		continentalness.noise.scale = 0.0005f;
 		continentalness.spline.points = { 
-			glm::vec2(0, -15),
-			glm::vec2(0, -13),
-			glm::vec2(0, -10),
-			glm::vec2(0, -8),
-			glm::vec2(0, -6), 
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 4),
-			glm::vec2(0, 6),
-			glm::vec2(0, 6),
-			glm::vec2(0, 8),
-			glm::vec2(0, 12),
-			glm::vec2(0, 15)
+			-15,
+			-13,
+			-10,
+			-8,
+			-6, 
+			0,
+			0,
+			4,
+			6,
+			6,
+			8,
+			12,
+			15
 		};
 		NoiseSpline erosion;
 		erosion.noise.seed = 67;
@@ -33,15 +33,15 @@ namespace V {
 		erosion.noise.persistence = 0.5f;
 		erosion.noise.scale = 0.006f;
 		erosion.spline.points = { 
-			glm::vec2(0, 15),
-			glm::vec2(0, 10),
-			glm::vec2(0, 5),
-			glm::vec2(0, 2),
-			glm::vec2(0, 0), 
-			glm::vec2(0, 0), 
-			glm::vec2(0, -6), 
-			glm::vec2(0, -12), 
-			glm::vec2(0, -15)
+			15,
+			10,
+			5,
+			2,
+			0, 
+			0, 
+			-6, 
+			-12, 
+			-15
 		};
 		NoiseSpline peaksValleys;
 		peaksValleys.noise.seed = 69;
@@ -50,21 +50,21 @@ namespace V {
 		peaksValleys.noise.persistence = 0.6f;
 		peaksValleys.noise.scale = 0.0001f;
 		peaksValleys.spline.points = { 
-			glm::vec2(0, -400),
-			glm::vec2(0, -220),
-			glm::vec2(0, -50),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 0),
-			glm::vec2(0, 50),
-			glm::vec2(0, 400),
-			glm::vec2(0, 800)
+			-400,
+			-220,
+			-50,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			50,
+			400,
+			800
 		};
 
 		GenerationSettings genSettings;

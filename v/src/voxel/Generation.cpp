@@ -47,17 +47,17 @@ namespace V {
 		continentalness = continentalness * 2.0f - 1.0f;
 		continentalness += sample * 0.5f;
 		continentalness = glm::clamp(continentalness * 0.5f + 0.5f, 0.0f, 1.0f);
-		glm::vec2 continentalnessValue = settings.shape.continentalness.spline.Evaluate(continentalness);
+		float continentalnessValue = settings.shape.continentalness.spline.Evaluate(continentalness);
 		// EROSION
 		float erosion = settings.shape.erosion.noise.SampleSimplex(pos);
 		erosion = glm::clamp(erosion * 0.5f + 0.5f, 0.0f, 1.0f);
-		glm::vec2 erosionValue = settings.shape.erosion.spline.Evaluate(erosion);
+		float erosionValue = settings.shape.erosion.spline.Evaluate(erosion);
 		// PEAKS AND VALLEYS
 		float pv = settings.shape.peaksValleys.noise.SampleSimplex(pos);
 		pv = glm::clamp(pv * 0.5f + 0.5f, 0.0f, 1.0f);
-		glm::vec2 pvValue = settings.shape.erosion.spline.Evaluate(pv);
+		float pvValue = settings.shape.erosion.spline.Evaluate(pv);
 
-		float height = continentalnessValue.y + erosionValue.y + pvValue.y;
+		float height = continentalnessValue + erosionValue + pvValue;
 		float v = position.y - height;
 		if (v > settings.shape.isoLevel)
 			return VoxelID::AIR;

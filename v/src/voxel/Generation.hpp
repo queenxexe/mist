@@ -9,7 +9,7 @@ namespace V {
 		NoiseSpline() {}
 
 		Noise noise;
-		Spline2D spline;
+		Spline<float> spline;
 	};
 
 	struct TerrainShape {
