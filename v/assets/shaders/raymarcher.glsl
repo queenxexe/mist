@@ -31,6 +31,9 @@ void main() {
 #define CHUNK_BITS uint(5)	// log2(CHUNK_SIZE)
 #define CHUNK_MASK uint(31)	// CHUNK_SIZE - 1
 
+// Test colors for now
+const vec3 voxelColors[2] = vec3[2](vec3(0,0.5,0), vec3(0.5,0,0));
+
 layout(location = 0) in vec2 inUV;
 
 layout(location = 0) out vec4 color;
@@ -175,8 +178,9 @@ bool DDA(vec3 origin, vec3 direction, out vec4 hitColor) {
 				vec3 hitPosition = origin + direction * dist;
 				vec2 uv = calculateUV(hitPosition, normal);
 				float border = calculateBorder(uv);
+				vec3 diffuse = voxelColors[v] * border;
 
-				hitColor = vec4(border,border,border,1);
+				hitColor = vec4(diffuse,1);
 				return true;
 			}
 		}
