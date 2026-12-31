@@ -109,6 +109,19 @@ int getVoxelOffset(ivec3 chunk) {
 	return chunks.Data[chunkIndex].w;
 }
 
+vec2 calculateUV(vec3 position, vec3 normal) {
+	vec3 n = abs(normal);
+	return 
+		fract(position.yz) * n.x +
+		fract(position.xz) * n.y +
+		fract(position.xy) * n.z;
+}
+
+float calculateBorder(vec2 uv) {
+	vec2 distToEdge = min(uv, 1.0 - uv);
+	return 1.0 - step(0.1, distToEdge.x) * step(0.1, distToEdge.y);
+}
+
 vec3 getSideDist(vec3 origin, ivec3 coord, vec3 direction, vec3 deltaDist) {
 	return vec3(
 		direction.x > 0
@@ -123,7 +136,7 @@ vec3 getSideDist(vec3 origin, ivec3 coord, vec3 direction, vec3 deltaDist) {
 	);
 }
 
-void stepDDA(inout ivec3 voxel, inout vec3 sideDist, inout float dist, vec3 deltaDist, ivec3 vStep) {
+void stepDDA(inout ivec3 voxel, inout vec3 sideDist, inout float dist, inout vec3 normal, vec3 deltaDist, ivec3 vStep) {
 	float nextDist = min(sideDist.x, min(sideDist.y, sideDist.z));
 	ivec3 m = ivec3(
 		sideDist.x <= nextDist ? 1 : 0,
@@ -134,6 +147,7 @@ void stepDDA(inout ivec3 voxel, inout vec3 sideDist, inout float dist, vec3 delt
 	sideDist += deltaDist * m;
 	voxel += vStep * m;
 	dist = nextDist;
+	normal = -vStep * m;
 }
 
 bool isEqual(ivec3 a, ivec3 b) {
@@ -152,17 +166,22 @@ bool DDA(vec3 origin, vec3 direction, out vec4 hitColor) {
 	float dist = 0.0;
 	ivec3 chunk = worldVoxelToChunk(voxel);
 	int voxelOffset = getVoxelOffset(chunk);
+	vec3 normal = vec3(0,0,0);
 
 	while (dist < settings.MaxDistance) {
 		if (voxelOffset >= 0) {
 			Voxel v = getVoxel(voxel, voxelOffset);
 			if (isVisible(v)) {
-				hitColor = vec4(1,1,1,1);
+				vec3 hitPosition = origin + direction * dist;
+				vec2 uv = calculateUV(hitPosition, normal);
+				float border = calculateBorder(uv);
+
+				hitColor = vec4(border,border,border,1);
 				return true;
 			}
 		}
 
-		stepDDA(voxel, sideDist, dist, deltaDist, vStep);
+		stepDDA(voxel, sideDist, dist, normal, deltaDist, vStep);
 		ivec3 newChunk = worldVoxelToChunk(voxel);
 		bool diff = !isEqual(newChunk, chunk);
 		if (diff) {
