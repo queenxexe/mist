@@ -22,6 +22,9 @@ namespace V {
 	struct ChunkHelper {
 	public:
 		static glm::ivec3 PositionToChunk(const glm::vec3 position);
+		static glm::vec3 ChunkToPosition(const glm::ivec3 chunkCoord);
+		static glm::vec3 LocalVoxelToPosition(const glm::ivec3 chunkCoord, const glm::ivec3 voxel);
+		static glm::vec3 WorldVoxelToPosition(const glm::ivec3 voxel);
 		static uint GetFlattenedIndex(const glm::ivec3 voxel);
 	};
 }

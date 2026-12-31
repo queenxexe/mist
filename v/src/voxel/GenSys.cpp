@@ -1,9 +1,84 @@
 #include "voxel/GenSys.hpp"
 #include <Application.hpp>
 #include "voxel/VoxelData.hpp"
+#include <Log.hpp>
 
 namespace V {
-	GenSys::GenSys() {}
+	GenSys::GenSys() {
+		NoiseSpline continentalness;
+		continentalness.noise.seed = 0;
+		continentalness.noise.octaves = 2;
+		continentalness.noise.lacunarity = 0.4f;
+		continentalness.noise.persistence = 0.6f;
+		continentalness.noise.scale = 0.0005f;
+		continentalness.spline.points = { 
+			glm::vec2(0, -15),
+			glm::vec2(0, -13),
+			glm::vec2(0, -10),
+			glm::vec2(0, -8),
+			glm::vec2(0, -6), 
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 4),
+			glm::vec2(0, 6),
+			glm::vec2(0, 6),
+			glm::vec2(0, 8),
+			glm::vec2(0, 12),
+			glm::vec2(0, 15)
+		};
+		NoiseSpline erosion;
+		erosion.noise.seed = 67;
+		erosion.noise.octaves = 2;
+		erosion.noise.lacunarity = 4.0f;
+		erosion.noise.persistence = 0.5f;
+		erosion.noise.scale = 0.006f;
+		erosion.spline.points = { 
+			glm::vec2(0, 15),
+			glm::vec2(0, 10),
+			glm::vec2(0, 5),
+			glm::vec2(0, 2),
+			glm::vec2(0, 0), 
+			glm::vec2(0, 0), 
+			glm::vec2(0, -6), 
+			glm::vec2(0, -12), 
+			glm::vec2(0, -15)
+		};
+		NoiseSpline peaksValleys;
+		peaksValleys.noise.seed = 69;
+		peaksValleys.noise.octaves = 2;
+		peaksValleys.noise.lacunarity = 4.0f;
+		peaksValleys.noise.persistence = 0.6f;
+		peaksValleys.noise.scale = 0.0001f;
+		peaksValleys.spline.points = { 
+			glm::vec2(0, -400),
+			glm::vec2(0, -220),
+			glm::vec2(0, -50),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 0),
+			glm::vec2(0, 50),
+			glm::vec2(0, 400),
+			glm::vec2(0, 800)
+		};
+
+		GenerationSettings genSettings;
+		genSettings.shape = TerrainShape(
+			continentalness, 
+			erosion, 
+			peaksValleys, 
+			VoxelID::DIRT, 
+			VoxelID::STONE, 
+			20,
+			0
+		);
+		gen = Generation(genSettings);
+	}
 
 	void GenSys::LoadShader() {
 		mist::ResourceManager* rm = mist::Application::Get().GetResourceManager();
@@ -30,17 +105,17 @@ namespace V {
 	}
 
 	void GenSys::Update(const glm::vec3 cameraPosition) {
-		if (updateRunning) {
-			if (update.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+		if (renderDataUpdateRunning) {
+			if (renderDataUpdate.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
 				return;
 
-			updateRunning = false;
-			update.get();
+			renderDataUpdateRunning = false;
+			renderDataUpdate.get();
 			// Must be done here instead of in async as needs to happen before next render
 			UpdateRaymarcher();
 		} else {
-			updateRunning = true;
-			update = std::async(std::launch::async, [this, cameraPosition] {
+			renderDataUpdateRunning = true;
+			renderDataUpdate = std::async(std::launch::async, [this, cameraPosition] {
 				RunUpdate(cameraPosition);
 			});
 		}
@@ -141,23 +216,45 @@ namespace V {
 		}
 	}
 
+	void GenSys::LoadChunks(const glm::vec3 cameraPosition, const int chunkRadius) {
+		if (chunkGenRunning) {
+			if (chunkGenUpdate.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+				return;
+
+			chunkGenRunning = false;
+			chunkGenUpdate.get();
+		} else {
+			chunkGenRunning = true;
+			chunkGenUpdate = std::async(std::launch::async, [this, cameraPosition, chunkRadius] {
+				LoadAnyChunksAroundPosition(cameraPosition, chunkRadius);
+			});
+		}
+	}
+
 	void GenSys::LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius) {
 		glm::ivec3 coord = ChunkHelper::PositionToChunk(position);
 		for (int x = coord.x - chunkRadius; x < coord.x + chunkRadius; ++x) {
 			for (int y = coord.y - chunkRadius; y < coord.y + chunkRadius; ++y) {
 				for (int z = coord.z - chunkRadius; z < coord.z + chunkRadius; ++z) {
 					glm::ivec3 newCoord = glm::ivec3(x, y, z);
-					if (!loadedChunks.contains(newCoord)) {
-						loadedChunks.emplace(newCoord, Chunk(newCoord));
-						if (newCoord.x % 2 == 0 && newCoord.y == -1 && newCoord.z % 2 == 0)
-							loadedChunks.at(newCoord).chunkData.InsertBox(glm::ivec3(0), glm::ivec3(CHUNK_SIZE), VoxelID::DIRT);
-							// loadedChunks.at(newCoord).chunkData.InsertSphere(glm::ivec3(16, 16, 16), 8, VoxelID::DIRT);	Sphere insert is broken lol
-						// if (newCoord.y == -1)
-						// 	loadedChunks.at(newCoord).chunkData.InsertBox(glm::ivec3(0), glm::ivec3(CHUNK_SIZE), VoxelID::DIRT);
-					}
+
+					std::lock_guard<std::mutex> lock(loadedChunksMutex);
+					if (loadedChunks.contains(newCoord))
+						continue;
+
+					chunkGenThreads.emplace_back([this, newCoord] {
+						Chunk newChunk = gen.GenerateChunk(newCoord);
+
+						std::lock_guard<std::mutex> lock(loadedChunksMutex);
+						loadedChunks.emplace(newCoord, std::move(newChunk));
+					});
 				}
 			}
 		}
+
+		for (std::thread& t : chunkGenThreads)
+			t.join();
+		chunkGenThreads.clear();
 	}
 
 	bool GenSys::TryUpdateChunk(const glm::ivec3 chunkCoord) {
@@ -174,7 +271,9 @@ namespace V {
 
 	bool GenSys::TryAddChunk(const glm::ivec3 chunkCoord, const glm::ivec3 cameraChunkCoord) {
 		float dist = glm::distance((glm::vec3)chunkCoord, (glm::vec3)cameraChunkCoord);
-		if (freeSlots.size() == 0 || dist > chunkRenderDistance)
+
+		std::lock_guard<std::mutex> lock(loadedChunksMutex);
+		if (freeSlots.size() == 0 || dist > chunkRenderDistance || !loadedChunks.contains(chunkCoord))
 			return false;
 
 		Chunk& chunk = loadedChunks.at(chunkCoord);

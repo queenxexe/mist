@@ -111,7 +111,8 @@ namespace V {
 		) * 15.0f * delta;
 
 		// World
-		generation.LoadAnyChunksAroundPosition(transform.position, RENDER_DISTANCE);
+		// Currently only doing a radius of 2 as its not very fast on CPU
+		generation.LoadChunks(transform.position, 2);
 		generation.Update(transform.position);
 	}
 

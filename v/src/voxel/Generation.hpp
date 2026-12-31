@@ -1,0 +1,55 @@
+#pragma once
+#include "voxel/Chunk.hpp"
+#include "types/Spline.hpp"
+#include "types/Noise.hpp"
+
+namespace V {
+	struct NoiseSpline {
+	public:
+		NoiseSpline() {}
+
+		Noise noise;
+		Spline2D spline;
+	};
+
+	struct TerrainShape {
+	public:
+		TerrainShape() {}
+		TerrainShape(
+			const NoiseSpline& continentalness, 
+			const NoiseSpline& erosion, 
+			const NoiseSpline& peaksValleys, 
+			const VoxelID surfaceVoxel, 
+			const VoxelID undergroundVoxel,
+			const int surfaceThickness,
+			const float isoLevel
+		);
+
+		NoiseSpline continentalness;
+		NoiseSpline erosion;
+		NoiseSpline peaksValleys;
+		VoxelID surfaceVoxel;
+		VoxelID undergroundVoxel;
+		int surfaceThickness;		// World voxel height
+		float isoLevel;
+	};
+
+	struct GenerationSettings {
+	public:
+		GenerationSettings() {}
+
+		TerrainShape shape;			// Terrain pass 0 
+	};
+	
+	class Generation {
+	public:
+		Generation() {}
+
+		Generation(const GenerationSettings& settings);
+		Chunk GenerateChunk(const glm::ivec3& chunkCoord);
+
+		GenerationSettings settings;
+	private:
+		VoxelID GetTerrainShapeValue(const glm::vec3& position);
+	};
+}

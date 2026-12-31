@@ -7,6 +7,7 @@
 #define NONE_VOXEL	Voxel(255)
 #define AIR_VOXEL	Voxel(254)
 #define DIRT_VOXEL	Voxel(0)
+#define STONE_VOXEL	Voxel(1)
 
 bool isVisible(Voxel v) {
 	return v < AIR_VOXEL;  // This would include NONE as its 255 and air is 254
