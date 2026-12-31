@@ -36,13 +36,13 @@ namespace V {
 
 	float Hash(uint seed, glm::vec3 p) {
 		glm::vec3 seedOffset = glm::vec3(
-			seed * 0.1031,
-			seed * 0.11369,
-			seed * 0.13787
+			seed * 0.1031f,
+			seed * 0.11369f,
+			seed * 0.13787f
 		);
 		p += seedOffset;
 
-		return glm::fract(glm::sin(glm::dot(p, glm::vec3(127.1, 311.7, 74.7))) * 43758.5453);
+		return glm::fract(glm::sin(glm::dot(p, glm::vec3(127.1f, 311.7f, 74.7f))) * 43758.5453f);
 	}
 	
 	glm::vec3 RandomPoint(uint seed, glm::vec3 cell, glm::vec3 jitter) {
@@ -58,10 +58,10 @@ namespace V {
 
 	float Noise::Simplex2D(const glm::vec2& pos) {
 		const glm::vec4 C = glm::vec4(
-			0.211324865405187,	    // (3.0-sqrt(3.0))/6.0
-			0.366025403784439,		// 0.5*(sqrt(3.0)-1.0)
-			-0.577350269189626,		// -1.0 + 2.0 * C.x
-			0.024390243902439       // 1.0 / 41.0
+			0.211324865405187f,	    // (3.0-sqrt(3.0))/6.0
+			0.366025403784439f,		// 0.5*(sqrt(3.0)-1.0)
+			-0.577350269189626f,	// -1.0 + 2.0 * C.x
+			0.024390243902439f      // 1.0 / 41.0
 		);
 
 		// First corner
@@ -73,10 +73,10 @@ namespace V {
 		// Other corners
 		const glm::vec4 x0xyxy = glm::vec4(x0.x, x0.y, x0.x, x0.y);
 		const glm::vec4 Cxxzz = glm::vec4(C.x, C.x, C.z, C.z);
-		glm::vec2 i1 = glm::vec2(glm::step(x0.x, x0.y), glm::step(x0.y, x0.x));
+		glm::vec2 i1 = glm::vec2(glm::step(x0.y, x0.x), 1.0f - glm::step(x0.y, x0.x));
 		glm::vec4 x12 = x0xyxy + Cxxzz;
 		x12.x -= i1.x;
-		x12.x -= i1.y;
+		x12.y -= i1.y;
 
 		// Permutations
 		i = Mod289(i);
@@ -112,13 +112,13 @@ namespace V {
 	}
 
 	float Noise::Simplex3D(const glm::vec3& pos) {
-		const glm::vec2 C = glm::vec2(1.0 / 6.0, 1.0 / 3.0);
+		const glm::vec2 C = glm::vec2(1.0f / 6.0f, 1.0f / 3.0f);
 		const glm::vec3 Cxxx = glm::vec3(C.x);
 		const glm::vec3 Cyyy = glm::vec3(C.y);
 
 		// First corner
 		glm::vec3 i = glm::floor(pos + glm::dot(pos, Cyyy));
-		glm::vec3 x0 = pos - i + dot(i, Cxxx);
+		glm::vec3 x0 = pos - i + glm::dot(i, Cxxx);
 
 		// Other corners
 		const glm::vec3 x0yzx = glm::vec3(x0.y, x0.z, x0.x);
@@ -136,9 +136,9 @@ namespace V {
 		// Permutations
 		i = Mod289(i);
 		glm::vec4 p = Permute(Permute(Permute(
-			i.z + glm::vec4(0.0, i1.z, i2.z, 1.0), seed) +
-			i.y + glm::vec4(0.0, i1.y, i2.y, 1.0), seed) +
-			i.x + glm::vec4(0.0, i1.x, i2.x, 1.0), seed);
+			i.z + glm::vec4(0.0f, i1.z, i2.z, 1.0f), seed) +
+			i.y + glm::vec4(0.0f, i1.y, i2.y, 1.0f), seed) +
+			i.x + glm::vec4(0.0f, i1.x, i2.x, 1.0f), seed);
 
 		// Gradients: 7x7 points over a square, mapped onto an octahedron.
 		// The ring size 17*17 = 289 is close to a multiple of 49 (49*6 = 294)
@@ -150,7 +150,7 @@ namespace V {
 		glm::vec4 x = (x_ * 2.0f + 0.5f) / 7.0f - 1.0f;
 		glm::vec4 y = (y_ * 2.0f + 0.5f) / 7.0f - 1.0f;
 
-		glm::vec4 h = 1.0f - abs(x) - abs(y);
+		glm::vec4 h = 1.0f - glm::abs(x) - glm::abs(y);
 
 		const glm::vec2 xxy = glm::vec2(x.x, x.y);
 		const glm::vec2 xzw = glm::vec2(x.z, x.w);
@@ -161,7 +161,7 @@ namespace V {
 
 		glm::vec4 s0 = glm::floor(b0) * 2.0f + 1.0f;
 		glm::vec4 s1 = glm::floor(b1) * 2.0f + 1.0f;
-		glm::vec4 sh = -glm::step(0.0f, h);
+		glm::vec4 sh = -glm::step(h, glm::vec4(0.0f));
 
 		const glm::vec4 b0xzyw = glm::vec4(b0.x, b0.z, b0.y, b0.w);
 		const glm::vec4 b1xzyw = glm::vec4(b1.x, b1.z, b1.y, b1.w);
@@ -190,7 +190,7 @@ namespace V {
 		m = m * m;
 
 		glm::vec4 px = glm::vec4(glm::dot(x0, g0), glm::dot(x1, g1), glm::dot(x2, g2), glm::dot(x3, g3));
-		return 42.0f * dot(m, px);
+		return 42.0f * glm::dot(m, px);
 	}
 
 	float Noise::WorleyVoronoi(const glm::vec2& p) {
@@ -198,10 +198,12 @@ namespace V {
 		glm::vec2 fractional = p - cell;
 		float minDist = 99999;
 
+		// Offsets are just random numbers could be anything aslong as not too small or too large
+		const glm::vec2 neighbourOffset = glm::vec2(19.19f, 6.77f);
 		for (int x = -1; x <= 1; ++x) {
 			for (int y = -1; y <= 1; ++y) {
 				glm::vec2 neighbour = cell + glm::vec2(x,y);
-				glm::vec2 pos = neighbour + Hash(seed, neighbour);
+				glm::vec2 pos = neighbour + glm::vec2(Hash(seed, neighbour), Hash(seed, neighbour + neighbourOffset));
 				float d = glm::distance(fractional, pos - cell);
 				minDist = glm::min(minDist, d);
 			}
@@ -212,14 +214,13 @@ namespace V {
 
 	float Noise::WorleyVoronoi(const glm::vec3& p) {
 		glm::vec3 cell = glm::floor(p);
-		glm::vec3 jitter = glm::vec3(Simplex3D(p));
 		float minDist = 99999;
 
 		for (int x = -1; x <= 1; ++x) {
 			for (int y = -1; y <= 1; ++y) {
 				for (int z = -1; z <= 1; ++z) {
 					glm::vec3 neighbour = cell + glm::vec3(x,y,z);
-					glm::vec3 feature = RandomPoint(seed, neighbour, jitter);
+					glm::vec3 feature = RandomPoint(seed, neighbour, glm::vec3(1.0f));
 					float d = glm::distance(p, feature);
 					minDist = glm::min(minDist, d);
 				}
