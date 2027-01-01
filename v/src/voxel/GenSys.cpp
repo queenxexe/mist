@@ -6,76 +6,92 @@
 namespace V {
 	GenSys::GenSys() {
 		NoiseSpline continentalness;
-		continentalness.noise.seed = 0;
-		continentalness.noise.octaves = 2;
+		continentalness.noise.seed = 420;
+		continentalness.noise.octaves = 1;
 		continentalness.noise.lacunarity = 0.4f;
 		continentalness.noise.persistence = 0.6f;
-		continentalness.noise.scale = 0.0005f;
+		continentalness.noise.scale = 0.0008f;
 		continentalness.spline.points = { 
-			-15,
-			-13,
+			15,
+			-11,
 			-10,
 			-8,
 			-6, 
 			0,
 			0,
-			4,
-			6,
-			6,
+			7,
 			8,
+			8,
+			10,
 			12,
 			15
 		};
 		NoiseSpline erosion;
 		erosion.noise.seed = 67;
 		erosion.noise.octaves = 2;
-		erosion.noise.lacunarity = 4.0f;
+		erosion.noise.lacunarity = 1.0f;
 		erosion.noise.persistence = 0.5f;
-		erosion.noise.scale = 0.006f;
+		erosion.noise.scale = 0.005f;
 		erosion.spline.points = { 
-			15,
-			10,
-			5,
-			2,
+			20,
+			12,
+			6,
+			8,
+			-1,
+			-4, 
+			-5, 
 			0, 
 			0, 
-			-6, 
-			-12, 
-			-15
+			-5, 
+			-8, 
+			-10
 		};
 		NoiseSpline peaksValleys;
 		peaksValleys.noise.seed = 69;
-		peaksValleys.noise.octaves = 2;
-		peaksValleys.noise.lacunarity = 4.0f;
+		peaksValleys.noise.octaves = 3;
+		peaksValleys.noise.lacunarity = 0.8f;
 		peaksValleys.noise.persistence = 0.6f;
-		peaksValleys.noise.scale = 0.0001f;
+		peaksValleys.noise.scale = 0.001f;
 		peaksValleys.spline.points = { 
 			-400,
-			-220,
-			-50,
-			0,
-			0,
-			0,
-			0,
-			0,
+			-140,
+			-60,
+			-30,
 			0,
 			0,
 			0,
 			0,
 			50,
+			160,
 			400,
-			800
+			900
 		};
+		Noise caves;
+		caves.seed = 67;
+		caves.octaves = 1;
+		caves.lacunarity = 1.0f;
+		caves.persistence = 1.0f;
+		caves.scale = 0.0005f;
+		Noise tunnels;
+		tunnels.seed = 128;
+		tunnels.octaves = 1;
+		tunnels.lacunarity = 1.0f;
+		tunnels.persistence = 1.0f;
+		tunnels.scale = 0.0002f;
 
 		GenerationSettings genSettings;
 		genSettings.shape = TerrainShape(
 			continentalness, 
 			erosion, 
 			peaksValleys, 
+			caves,
+			tunnels,
 			VoxelID::DIRT, 
 			VoxelID::STONE, 
+			0,
+			5,
 			20,
-			0
+			0.0f
 		);
 		gen = Generation(genSettings);
 	}

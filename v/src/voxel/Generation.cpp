@@ -1,4 +1,5 @@
 #include "voxel/Generation.hpp"
+#include <Log.hpp>
 
 namespace V {
 	TerrainShape::TerrainShape(
@@ -7,14 +8,18 @@ namespace V {
 		const NoiseSpline& peaksValleys, 
 		const VoxelID surfaceVoxel, 
 		const VoxelID undergroundVoxel,
+		const int surfaceHeight,
 		const int surfaceThickness,
+		const int seaLevel,
 		const float isoLevel) : 
 		continentalness(continentalness),
 		erosion(erosion),
 		peaksValleys(peaksValleys),
 		surfaceVoxel(surfaceVoxel),
 		undergroundVoxel(undergroundVoxel),
+		surfaceHeight(surfaceHeight),
 		surfaceThickness(surfaceThickness),
+		seaLevel(seaLevel),
 		isoLevel(isoLevel) {
 	}
 
@@ -40,27 +45,37 @@ namespace V {
 		const glm::vec2 pos = glm::vec2(position.x, position.z);
 		
 		// CONTINENTALNESS
-		const glm::vec2 continentalnessPos = pos * 0.01f;	// This stops continentalness being too jumpy
-		float continentalness = settings.shape.continentalness.noise.WorleyVoronoi(continentalnessPos);
-		float sample = settings.shape.continentalness.noise.SampleSimplex(continentalnessPos);
-		continentalness = 1.0f - continentalness;
-		continentalness = continentalness * 2.0f - 1.0f;
-		continentalness += sample * 0.5f;
-		continentalness = glm::clamp(continentalness * 0.5f + 0.5f, 0.0f, 1.0f);
-		float continentalnessValue = settings.shape.continentalness.spline.Evaluate(continentalness);
+
+		// Takes voronoi cells and morphs them with simplex to create more natural continent shapes
+		// But also more expensive to compute
+		float worley = settings.shape.continentalness.noise.WorleyVoronoi(pos * 0.001f);
+		worley = glm::clamp(worley, 0.0f, 1.0f);
+		float continentalness = Noise::RemapMinusOneToOne(worley);
+		float sample = settings.shape.continentalness.noise.SampleSimplex(pos * 10.0f);
+		continentalness += sample + 0.5f;
+		float continentalnessValue = settings.shape.continentalness.spline.Evaluate(Noise::RemapZeroToOne(continentalness));
+		
+		// Simple but good results, more rolling hills
+		// float continentalness = settings.shape.continentalness.noise.SampleSimplex(pos * 10.0f);
+		// float continentalnessValue = settings.shape.continentalness.spline.Evaluate(Noise::RemapZeroToOne(continentalness));
+		
 		// EROSION
 		float erosion = settings.shape.erosion.noise.SampleSimplex(pos);
-		erosion = glm::clamp(erosion * 0.5f + 0.5f, 0.0f, 1.0f);
-		float erosionValue = settings.shape.erosion.spline.Evaluate(erosion);
+		float erosionValue = settings.shape.erosion.spline.Evaluate(Noise::RemapZeroToOne(erosion));
+
 		// PEAKS AND VALLEYS
 		float pv = settings.shape.peaksValleys.noise.SampleSimplex(pos);
-		pv = glm::clamp(pv * 0.5f + 0.5f, 0.0f, 1.0f);
 		float pvValue = settings.shape.erosion.spline.Evaluate(pv);
 
-		float height = continentalnessValue + erosionValue + pvValue;
-		float v = position.y - height;
-		if (v > settings.shape.isoLevel)
+		// Final calculation
+		float height = settings.shape.surfaceHeight + continentalnessValue + erosionValue + pvValue;
+
+		if (position.y > height) {
+			if (position.y < settings.shape.seaLevel)
+				return VoxelID::WATER;
+			
 			return VoxelID::AIR;
+		}
 
 		float depth = height - position.y;
 		if (depth < settings.shape.surfaceThickness)

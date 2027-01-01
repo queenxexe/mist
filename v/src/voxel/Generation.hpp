@@ -18,19 +18,27 @@ namespace V {
 		TerrainShape(
 			const NoiseSpline& continentalness, 
 			const NoiseSpline& erosion, 
-			const NoiseSpline& peaksValleys, 
+			const NoiseSpline& peaksValleys,
+			const Noise& caves,
+			const Noise& tunnels,
 			const VoxelID surfaceVoxel, 
 			const VoxelID undergroundVoxel,
+			const int surfaceHeight,
 			const int surfaceThickness,
+			const int seaLevel,
 			const float isoLevel
 		);
 
 		NoiseSpline continentalness;
 		NoiseSpline erosion;
 		NoiseSpline peaksValleys;
+		Noise caves;
+		Noise tunnels;
 		VoxelID surfaceVoxel;
 		VoxelID undergroundVoxel;
+		int surfaceHeight;			// World voxel height
 		int surfaceThickness;		// World voxel height
+		int seaLevel;				// World voxel height
 		float isoLevel;
 	};
 
@@ -38,7 +46,7 @@ namespace V {
 	public:
 		GenerationSettings() {}
 
-		TerrainShape shape;			// Terrain pass 0 
+		TerrainShape shape;			// Terrain pass 0
 	};
 	
 	class Generation {
