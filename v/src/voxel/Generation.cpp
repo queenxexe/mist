@@ -1,13 +1,16 @@
 #include "voxel/Generation.hpp"
-#include <Log.hpp>
 
 namespace V {
 	TerrainShape::TerrainShape(
 		const NoiseSpline& continentalness, 
 		const NoiseSpline& erosion, 
 		const NoiseSpline& peaksValleys, 
+		const Noise& terrain,
+		const Noise& caves,
+		const Noise& tunnels,
 		const VoxelID surfaceVoxel, 
 		const VoxelID undergroundVoxel,
+		const float squashFactor,
 		const int surfaceHeight,
 		const int surfaceThickness,
 		const int seaLevel,
@@ -15,8 +18,12 @@ namespace V {
 		continentalness(continentalness),
 		erosion(erosion),
 		peaksValleys(peaksValleys),
+		terrain(terrain),
+		caves(caves),
+		tunnels(tunnels),
 		surfaceVoxel(surfaceVoxel),
 		undergroundVoxel(undergroundVoxel),
+		squashFactor(squashFactor),
 		surfaceHeight(surfaceHeight),
 		surfaceThickness(surfaceThickness),
 		seaLevel(seaLevel),
@@ -65,12 +72,29 @@ namespace V {
 
 		// PEAKS AND VALLEYS
 		float pv = settings.shape.peaksValleys.noise.SampleSimplex(pos);
-		float pvValue = settings.shape.erosion.spline.Evaluate(pv);
+		float pvValue = settings.shape.erosion.spline.Evaluate(Noise::RemapZeroToOne(pv));
 
-		// Final calculation
+		// Final height calculation
 		float height = settings.shape.surfaceHeight + continentalnessValue + erosionValue + pvValue;
 
-		if (position.y > height) {
+		float t;
+		if (height == 0.0f) {
+			// Incase any divides by zero
+			t = 1.0f - position.y;
+		} else if (height < 0.0f) {
+			// If height is negative it causes t to explode
+			float positiveHeight = glm::abs(height);
+			float newPosY = position.y - height;
+			t = 1.0f - (newPosY / positiveHeight);
+		} else {
+			// When normal
+			t = 1.0f - (position.y / height);
+		}
+
+		float density = -settings.shape.terrain.Simplex3D(position * 0.1f) * -1.0f;
+		density += t * settings.shape.squashFactor;
+
+		if (settings.shape.isoLevel > density) {
 			if (position.y < settings.shape.seaLevel)
 				return VoxelID::WATER;
 			

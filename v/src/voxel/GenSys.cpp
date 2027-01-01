@@ -36,7 +36,7 @@ namespace V {
 			20,
 			12,
 			6,
-			8,
+			7,
 			-1,
 			-4, 
 			-5, 
@@ -53,7 +53,7 @@ namespace V {
 		peaksValleys.noise.persistence = 0.6f;
 		peaksValleys.noise.scale = 0.001f;
 		peaksValleys.spline.points = { 
-			-400,
+			-200,
 			-140,
 			-60,
 			-30,
@@ -61,11 +61,17 @@ namespace V {
 			0,
 			0,
 			0,
-			50,
-			160,
-			400,
-			900
+			20,
+			60,
+			80,
+			150
 		};
+		Noise terrain;
+		terrain.seed = 6767;
+		terrain.octaves = 1;
+		terrain.lacunarity = 2.0f;
+		terrain.persistence = 0.5f;
+		terrain.scale = 0.001f;
 		Noise caves;
 		caves.seed = 67;
 		caves.octaves = 1;
@@ -84,13 +90,15 @@ namespace V {
 			continentalness, 
 			erosion, 
 			peaksValleys, 
+			terrain,
 			caves,
 			tunnels,
 			VoxelID::DIRT, 
 			VoxelID::STONE, 
+			7.0f,
 			0,
 			5,
-			20,
+			10,
 			0.0f
 		);
 		gen = Generation(genSettings);

@@ -19,10 +19,12 @@ namespace V {
 			const NoiseSpline& continentalness, 
 			const NoiseSpline& erosion, 
 			const NoiseSpline& peaksValleys,
+			const Noise& terrain,
 			const Noise& caves,
 			const Noise& tunnels,
 			const VoxelID surfaceVoxel, 
 			const VoxelID undergroundVoxel,
+			const float squashFactor,
 			const int surfaceHeight,
 			const int surfaceThickness,
 			const int seaLevel,
@@ -32,10 +34,12 @@ namespace V {
 		NoiseSpline continentalness;
 		NoiseSpline erosion;
 		NoiseSpline peaksValleys;
+		Noise terrain;
 		Noise caves;
 		Noise tunnels;
 		VoxelID surfaceVoxel;
 		VoxelID undergroundVoxel;
+		float squashFactor;
 		int surfaceHeight;			// World voxel height
 		int surfaceThickness;		// World voxel height
 		int seaLevel;				// World voxel height
