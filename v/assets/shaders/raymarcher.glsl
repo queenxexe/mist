@@ -32,7 +32,11 @@ void main() {
 #define CHUNK_MASK uint(31)	// CHUNK_SIZE - 1
 
 // Test colors for now
-const vec3 voxelColors[2] = vec3[2](vec3(0,0.5,0), vec3(0.5,0,0));
+const vec3 voxelColors[3] = vec3[3](
+	vec3(0,0.5,0),	// DIRT
+	vec3(0.5,0,0),	// STONE
+	vec3(0,0,0.6)	// WATER
+);
 
 layout(location = 0) in vec2 inUV;
 
