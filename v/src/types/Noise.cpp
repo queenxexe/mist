@@ -230,6 +230,61 @@ namespace V {
 		return minDist;
 	}
 
+	float Noise::CellValueVoronoi(const glm::vec2& p) {
+		// Offsets are just random numbers could be anything aslong as not too small or too large
+		const glm::vec2 neighbourOffset = glm::vec2(19.19f, 6.77f);
+		
+		glm::vec2 cell = glm::floor(p);
+		glm::vec2 fractional = p - cell;
+
+		glm::vec2 nearestCell = cell;
+		float minDist = 99999;
+
+		for (int x = -1; x <= 1; ++x) {
+			for (int y = -1; y <= 1; ++y) {
+				glm::vec2 neighbour = cell + glm::vec2(x,y);
+				glm::vec2 pos = neighbour + glm::vec2(Hash(seed, neighbour), Hash(seed, neighbour + neighbourOffset));
+				float d = glm::distance(fractional, pos - cell);
+				
+				// Could just use an if but since its likely that I would need to do convert this to a GPU version
+				// at some point this saves me having to figure that out
+				float select = (float)(d < minDist);
+				
+				minDist = glm::min(minDist, d);
+				nearestCell = glm::mix(nearestCell, neighbour, select);
+			}
+		}
+
+		const uint goldenRatio = 0x9e3779b1u;
+		return Hash(seed ^ goldenRatio, nearestCell);
+	}
+
+	float Noise::CellValueVoronoi(const glm::vec3& p) {
+		glm::vec3 cell = glm::floor(p);
+		glm::vec3 nearestCell = cell;
+		float minDist = 99999;
+
+		for (int x = -1; x <= 1; ++x) {
+			for (int y = -1; y <= 1; ++y) {
+				for (int z = -1; z <= 1; ++z) {
+					glm::vec3 neighbour = cell + glm::vec3(x,y,z);
+					glm::vec3 feature = RandomPoint(seed, neighbour, glm::vec3(1.0f));
+					float d = glm::distance(p, feature);
+					
+					// Could just use an if but since its likely that I would need to do convert this to a GPU version
+					// at some point this saves me having to figure that out
+					float select = (float)(d < minDist);
+
+					minDist = glm::min(minDist, d);
+					nearestCell = glm::mix(nearestCell, neighbour, select);
+				}
+			}
+		}
+
+		const uint goldenRatio = 0x9e3779b1u;
+		return Hash(seed ^ goldenRatio, nearestCell);;
+	}
+
 	float Noise::SampleSimplex(const glm::vec2& p) {
 		float total = 0.0f;
 		float frequency = 1.0f;
