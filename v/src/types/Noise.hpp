@@ -5,6 +5,8 @@ namespace V {
 	struct Noise {
 	public:
 		// Returns a determistic value based on position (-1 to 1) 
+		float Simplex1D(const float x);
+		// Returns a determistic value based on position (-1 to 1) 
 		float Simplex2D(const glm::vec2& pos);
 		// Returns a determistic value based on position (-1 to 1) 
 		float Simplex3D(const glm::vec3& pos);
@@ -21,6 +23,10 @@ namespace V {
 		float SampleSimplex(const glm::vec2& p);
 		// Returns a determistic value based on position (-1 to 1) 
 		float SampleSimplex(const glm::vec3& p);
+		// Returns a determistic value based on position (-1 to 1) 
+		float SampleWarpedSimplex(const glm::vec2& p, const float warpStrength);
+		// Returns a determistic value based on position (-1 to 1) 
+		float SampleWarpedSimplex(const glm::vec3& p, const float warpStrength);
 
 		// Remaps (0 to 1) into (-1 to 1)
 		inline static float RemapMinusOneToOne(const float value) { return value * 2.0f - 1.0f; }

@@ -56,6 +56,24 @@ namespace V {
 		) * jitter;
 	}
 
+	float Noise::Simplex1D(const float x) {
+		const float i = glm::floor(x);
+		const float x0 = x - i;
+		const float x1 = x0 - 1.0f;
+
+		const glm::vec2 lane = glm::vec2(i, 0.0f);
+		const float g0 = Hash(seed, lane) * 2.0f - 1.0f;
+		const float g1 = Hash(seed, lane + glm::vec2(1.0f, 0.0f)) * 2.0f - 1.0f;
+
+		float m0 = glm::max(0.5f - x0 * x0, 0.0f);
+		float m1 = glm::max(0.5f - x1 * x1, 0.0f);
+
+		m0 *= m0 * m0;
+		m1 *= m1 * m1;
+
+		return 100.0f * (m0 * g0 * x0 + m1 * g1 * x1);
+	}
+
 	float Noise::Simplex2D(const glm::vec2& pos) {
 		const glm::vec4 C = glm::vec4(
 			0.211324865405187f,	    // (3.0-sqrt(3.0))/6.0
@@ -317,5 +335,24 @@ namespace V {
 		}
 
 		return total / maxValue;
+	}
+
+	float Noise::SampleWarpedSimplex(const glm::vec2& p, const float warpStrength) {
+		glm::vec2 warp = glm::vec2(
+			Simplex2D(p + glm::vec2(7.11f, 17.5f)),
+			Simplex2D(p + glm::vec2(3.19f, 11.29f))
+		);
+
+		return SampleSimplex(p + warp * warpStrength);
+	}
+
+	float Noise::SampleWarpedSimplex(const glm::vec3& p, const float warpStrength) {
+		glm::vec3 warp = glm::vec3(
+			Simplex3D(p + glm::vec3(7.11f, 17.5f, 3.19f)),
+			Simplex3D(p + glm::vec3(13.11f, 3.17f, 11.67f)),
+			Simplex3D(p + glm::vec3(5.7f, 2.13f, 13.19f))
+		);
+
+		return SampleSimplex(p + warp * warpStrength);
 	}
 }
