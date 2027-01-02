@@ -123,17 +123,25 @@ namespace V {
 			return VoxelID::AIR;
 		}
 
+		const float depth = terrainHeight - position.y;
+		const float caveDepth = glm::clamp((depth / settings.shape.surfaceThickness), 0.0f, 1.0f);
+
 		// CAVES
-		// float caves = settings.shape.caves.SampleSimplex(position);
-		// if (caves > 0.5f)
-		// 	return VoxelID::AIR;
+		float caves = settings.shape.caves.SampleSimplex(position) * caveDepth;
+		if (caves > 0.65f)
+			return VoxelID::AIR;
+
+		const float tunnelDepth = glm::clamp((depth / settings.shape.surfaceThickness), 0.75f, 1.0f);
 
 		// TUNNELS
-		// float tunnels = settings.shape.tunnels.SampleSimplex(position * 0.05f);
-		// if (glm::abs(tunnels) < 0.05f)
-		// 	return VoxelID::AIR;
+		float a = settings.shape.tunnels.SampleSimplex(position * 0.02f) * tunnelDepth;
+		float b = settings.shape.tunnels.SampleSimplex(position * 0.05f) * tunnelDepth;
+		a = Noise::RemapZeroToOne(a);
+		b = Noise::RemapZeroToOne(b);
+		float combined = a * 0.75f + b * 0.25f;
+		if (combined > 0.7f)
+			return VoxelID::AIR;
 
-		float depth = terrainHeight - position.y;
 		if (depth < settings.shape.surfaceThickness)
 			return settings.shape.surfaceVoxel;
 		return settings.shape.undergroundVoxel;

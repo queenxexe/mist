@@ -77,13 +77,13 @@ namespace V {
 		caves.octaves = 1;
 		caves.lacunarity = 1.0f;
 		caves.persistence = 1.0f;
-		caves.scale = 0.1f;
+		caves.scale = 0.035f;
 		Noise tunnels;
 		tunnels.seed = 128;
-		tunnels.octaves = 2;
+		tunnels.octaves = 1;
 		tunnels.lacunarity = 4.0f;
 		tunnels.persistence = 0.8f;
-		tunnels.scale = 1.0f;
+		tunnels.scale = 2.0f;
 
 		GenerationSettings genSettings;
 		genSettings.shape = TerrainShape(
@@ -98,7 +98,7 @@ namespace V {
 			7.0f,
 			0,
 			5,
-			10,
+			5,
 			0.0f
 		);
 		gen = Generation(genSettings);
