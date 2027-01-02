@@ -62,6 +62,7 @@ namespace V {
 
 		GenerationSettings settings;
 	private:
-		VoxelID GetTerrainShapeValue(const glm::vec3& position);
+		const float GetTerrainShapeHeight(const glm::vec2& positionXZ);
+		VoxelID GetTerrainShapeValue(const float terrainHeight, const glm::vec3& position);
 	};
 }

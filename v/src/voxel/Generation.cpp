@@ -34,13 +34,17 @@ namespace V {
 
 	Chunk Generation::GenerateChunk(const glm::ivec3& chunkCoord) {
 		Chunk chunk = Chunk(chunkCoord);
+
 		for (int x = 0; x < CHUNK_SIZE; ++x) {
-			for (int y = 0; y < CHUNK_SIZE; ++y) {
-				for (int z = 0; z < CHUNK_SIZE; ++z) {
-					glm::ivec3 localVoxel = {x,y,z};
-					glm::vec3 position = ChunkHelper::LocalVoxelToPosition(chunkCoord, localVoxel);
-					VoxelID id = GetTerrainShapeValue(position);
-					chunk.chunkData.Insert(localVoxel, id);
+			for (int z = 0; z < CHUNK_SIZE; ++z) {
+				glm::ivec3 localVoxelXZ = {x, 0, z};
+				glm::vec3 position = ChunkHelper::LocalVoxelToPosition(chunkCoord, localVoxelXZ);
+				const float terrainHeight = GetTerrainShapeHeight({position.x, position.z});
+
+				for (int y = 0; y < CHUNK_SIZE; ++y) {
+					position.y += WORLD_VOXEL_SIZE;
+					VoxelID id = GetTerrainShapeValue(terrainHeight, position);
+					chunk.chunkData.Insert({x,y,z}, id);
 				}
 			}
 		}
@@ -48,50 +52,50 @@ namespace V {
 		return chunk;
 	}
 
-	VoxelID Generation::GetTerrainShapeValue(const glm::vec3& position) {
-		const glm::vec2 pos = glm::vec2(position.x, position.z);
-		
+	const float Generation::GetTerrainShapeHeight(const glm::vec2& positionXZ) {		
 		// CONTINENTALNESS
 
 		// Takes voronoi cells and morphs them with simplex to create more natural continent shapes
 		// But also more expensive to compute
-		float worley = settings.shape.continentalness.noise.WorleyVoronoi(pos * 0.001f);
+		float worley = settings.shape.continentalness.noise.WorleyVoronoi(positionXZ * 0.001f);
 		worley = glm::clamp(worley, 0.0f, 1.0f);
 		float continentalness = Noise::RemapMinusOneToOne(worley);
-		float sample = settings.shape.continentalness.noise.SampleSimplex(pos * 10.0f);
+		float sample = settings.shape.continentalness.noise.SampleSimplex(positionXZ * 10.0f);
 		continentalness += sample + 0.5f;
 		float continentalnessValue = settings.shape.continentalness.spline.Evaluate(Noise::RemapZeroToOne(continentalness));
 		
 		// Simple but good results, more rolling hills
-		// float continentalness = settings.shape.continentalness.noise.SampleSimplex(pos * 10.0f);
+		// float continentalness = settings.shape.continentalness.noise.SampleSimplex(voxelXZ * 10.0f);
 		// float continentalnessValue = settings.shape.continentalness.spline.Evaluate(Noise::RemapZeroToOne(continentalness));
 		
 		// EROSION
-		float erosion = settings.shape.erosion.noise.SampleSimplex(pos);
+		float erosion = settings.shape.erosion.noise.SampleSimplex(positionXZ);
 		float erosionValue = settings.shape.erosion.spline.Evaluate(Noise::RemapZeroToOne(erosion));
 
 		// PEAKS AND VALLEYS
-		float pv = settings.shape.peaksValleys.noise.SampleSimplex(pos);
+		float pv = settings.shape.peaksValleys.noise.SampleSimplex(positionXZ);
 		float pvValue = settings.shape.erosion.spline.Evaluate(Noise::RemapZeroToOne(pv));
 
 		// Final height calculation
-		float height = settings.shape.surfaceHeight + continentalnessValue + erosionValue + pvValue;
+		return settings.shape.surfaceHeight + continentalnessValue + erosionValue + pvValue;
+	}
 
+	VoxelID Generation::GetTerrainShapeValue(const float terrainHeight, const glm::vec3& position) {
 		float t;
-		if (height == 0.0f) {
+		if (terrainHeight == 0.0f) {
 			// Incase any divides by zero
 			t = 1.0f - position.y;
-		} else if (height < 0.0f) {
+		} else if (terrainHeight < 0.0f) {
 			// If height is negative it causes t to explode
-			float positiveHeight = glm::abs(height);
-			float newPosY = position.y - height;
+			float positiveHeight = glm::abs(terrainHeight);
+			float newPosY = position.y - terrainHeight;
 			t = 1.0f - (newPosY / positiveHeight);
 		} else {
 			// When normal
-			t = 1.0f - (position.y / height);
+			t = 1.0f - (position.y / terrainHeight);
 		}
 
-		float density = -settings.shape.terrain.Simplex3D(position * 0.1f) * -1.0f;
+		float density = settings.shape.terrain.Simplex3D(position * 0.1f);
 		density += t * settings.shape.squashFactor;
 
 		if (settings.shape.isoLevel > density) {
@@ -101,7 +105,17 @@ namespace V {
 			return VoxelID::AIR;
 		}
 
-		float depth = height - position.y;
+		// CAVES
+		// float caves = settings.shape.caves.SampleSimplex(position);
+		// if (caves > 0.5f)
+		// 	return VoxelID::AIR;
+
+		// TUNNELS
+		// float tunnels = settings.shape.tunnels.SampleSimplex(position * 0.05f);
+		// if (glm::abs(tunnels) < 0.05f)
+		// 	return VoxelID::AIR;
+
+		float depth = terrainHeight - position.y;
 		if (depth < settings.shape.surfaceThickness)
 			return settings.shape.surfaceVoxel;
 		return settings.shape.undergroundVoxel;
