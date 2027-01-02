@@ -41,7 +41,7 @@ namespace V {
 		mist::ShaderRef raymarchShader;
 		mist::MaterialRef raymarchMat;
 		private:
-		std::shared_future<std::vector<float>> GetOrComputeHeightMap(const glm::ivec2& chunkXZ);
+		std::shared_future<std::vector<HeightMapData>> GetOrComputeHeightMap(const glm::ivec2& chunkXZ);
 		void LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius);
 		void RunUpdate(const glm::vec3 cameraPosition);
 		bool TryUpdateChunk(const glm::ivec3 chunkCoord);
@@ -62,7 +62,7 @@ namespace V {
 		std::mutex loadedChunksMutex;
 		std::mutex heightMapCacheMutex;
 		std::unordered_map<glm::ivec3, Chunk> loadedChunks;
-		std::unordered_map<glm::ivec2, std::shared_future<std::vector<float>>> heightMapCache;
+		std::unordered_map<glm::ivec2, std::shared_future<std::vector<HeightMapData>>> heightMapCache;
 		
 		std::unordered_map<glm::ivec3, Slot> activeSlots;
 		std::queue<int> freeSlots;

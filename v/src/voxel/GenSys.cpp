@@ -84,16 +84,28 @@ namespace V {
 		tunnels.lacunarity = 4.0f;
 		tunnels.persistence = 0.8f;
 		tunnels.scale = 2.0f;
+		Noise humidity;
+		humidity.seed = 6969;
+		humidity.octaves = 1;
+		humidity.lacunarity = 2.0f;
+		humidity.persistence = 0.5f;
+		humidity.scale = 0.001f;
+		Noise temperature;
+		temperature.seed = 9898;
+		temperature.octaves = 1;
+		temperature.lacunarity = 2.0f;
+		temperature.persistence = 0.5f;
+		temperature.scale = 0.001f;
 
-		GenerationSettings genSettings;
-		genSettings.shape = TerrainShape(
+		TerrainShape shape = TerrainShape(
 			continentalness, 
 			erosion, 
-			peaksValleys, 
+			peaksValleys,
+			temperature,
+			humidity,
 			terrain,
 			caves,
 			tunnels,
-			VoxelID::DIRT, 
 			VoxelID::STONE, 
 			7.0f,
 			0,
@@ -101,6 +113,46 @@ namespace V {
 			5,
 			0.0f
 		);
+
+		BiomeTables biomeTables;
+		// Continentalness + Erosion (1 level * 4 levels)
+		biomeTables.biomeTypeTable = {
+			PEAK,	// Any continentalness + low erosion
+			MIDDLE,	// Any continentalness + med erosion	
+			MIDDLE,	// Any continentalness + med erosion
+			MIDDLE	// Any continentalness + high erosion
+		};
+		biomeTables.biomeTypeContinentalnessLevels = 1;
+		biomeTables.biomeTypeErosionLevels = 4;
+		// Temperature + Humidity (3 levels * 3 levels)
+		BiomeDefinition middle;
+		middle.biomeTable = {
+			SNOWY,			// Low temp + low humidity
+			SNOWY_FOREST,	// Low temp + med humidity
+			MOUNTAIN,		// Low temp + high humidity
+			PLAINS,			// Med temp + low humidity 
+			FOREST,			// Med temp + med humidity 
+			FOREST,			// Med temp + high humidity 
+			DESERT,			// High temp + low humidity 
+			DESERT,			// High temp + med humidity 
+			DESERT			// High temp + high humidity 
+		};
+		middle.aLevels = 3;
+		middle.bLevels = 3;
+		biomeTables.middleBiomeTable = middle;
+		// Temperature + Humidity (2 levels * 1 levels)
+		BiomeDefinition peak;
+		peak.biomeTable = {
+			SNOW,		// Low temp + Any humidity
+			MOUNTAIN	// High temp + Any humidity
+		};
+		peak.aLevels = 2;
+		peak.bLevels = 1;
+		biomeTables.peakBiomeTable = peak;
+
+		GenerationSettings genSettings;
+		genSettings.shape = shape;
+		genSettings.biomeTables = biomeTables;
 		gen = Generation(genSettings);
 	}
 
@@ -255,12 +307,12 @@ namespace V {
 		}
 	}
 
-	std::shared_future<std::vector<float>> GenSys::GetOrComputeHeightMap(const glm::ivec2& chunkXZ) {
+	std::shared_future<std::vector<HeightMapData>> GenSys::GetOrComputeHeightMap(const glm::ivec2& chunkXZ) {
 		std::lock_guard lock(heightMapCacheMutex);
 		if (heightMapCache.contains(chunkXZ))
 			return heightMapCache.at(chunkXZ);
 
-		std::shared_future<std::vector<float>> heightMap = pool.Enqueue([this, chunkXZ] {
+		std::shared_future<std::vector<HeightMapData>> heightMap = pool.Enqueue([this, chunkXZ] {
 			return gen.GenerateChunkHeightMap(chunkXZ);
 		}).share();
 
