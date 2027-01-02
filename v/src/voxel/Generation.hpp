@@ -56,9 +56,10 @@ namespace V {
 	class Generation {
 	public:
 		Generation() {}
-
 		Generation(const GenerationSettings& settings);
-		Chunk GenerateChunk(const glm::ivec3& chunkCoord);
+
+		const std::vector<float> GenerateChunkHeightMap(const glm::ivec2& chunkCoord);
+		Chunk GenerateChunk(const glm::ivec3& chunkCoord, const std::vector<float>& heightMap);
 
 		GenerationSettings settings;
 	private:

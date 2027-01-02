@@ -6,6 +6,7 @@
 #include <data/RefTypes.hpp>
 #include "voxel/Chunk.hpp"
 #include "voxel/Generation.hpp"
+#include "types/ThreadPool.hpp"
 
 namespace V {
 	struct RaymarchSettings {
@@ -40,6 +41,7 @@ namespace V {
 		mist::ShaderRef raymarchShader;
 		mist::MaterialRef raymarchMat;
 		private:
+		std::shared_future<std::vector<float>> GetOrComputeHeightMap(const glm::ivec2& chunkXZ);
 		void LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius);
 		void RunUpdate(const glm::vec3 cameraPosition);
 		bool TryUpdateChunk(const glm::ivec3 chunkCoord);
@@ -55,7 +57,12 @@ namespace V {
 		void GenerateHashEntries();
 
 		int chunkRenderDistance;
+
+		ThreadPool pool;
+		std::mutex loadedChunksMutex;
+		std::mutex heightMapCacheMutex;
 		std::unordered_map<glm::ivec3, Chunk> loadedChunks;
+		std::unordered_map<glm::ivec2, std::shared_future<std::vector<float>>> heightMapCache;
 		
 		std::unordered_map<glm::ivec3, Slot> activeSlots;
 		std::queue<int> freeSlots;
@@ -67,15 +74,12 @@ namespace V {
 		std::vector<glm::ivec4> gpuChunks;
 		std::vector<glm::ivec4> hashEntries;
 
-		std::mutex loadedChunksMutex;
-
 		std::future<void> renderDataUpdate;
 		std::vector<std::thread> updateRenderDataThreads;
 		bool renderDataUpdateRunning = false;
 		bool needUpdateRaymarcher = false;
 
 		std::future<void> chunkGenUpdate;
-		std::vector<std::thread> chunkGenThreads;
 		bool chunkGenRunning = false;
 	};
 }

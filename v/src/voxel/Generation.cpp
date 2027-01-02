@@ -32,14 +32,32 @@ namespace V {
 
 	Generation::Generation(const GenerationSettings& settings) : settings(settings) {}
 
-	Chunk Generation::GenerateChunk(const glm::ivec3& chunkCoord) {
+	const std::vector<float> Generation::GenerateChunkHeightMap(const glm::ivec2& chunkCoordXZ) {
+		const glm::ivec3 chunkCoord = {chunkCoordXZ.x, 0, chunkCoordXZ.y};
+
+		std::vector<float> chunkHeightMap;
+		chunkHeightMap.resize(CHUNK_SIZE * CHUNK_SIZE);
+
+		for (int x = 0; x < CHUNK_SIZE; ++x) {
+			for (int z = 0; z < CHUNK_SIZE; ++z) {
+				glm::vec3 position = ChunkHelper::LocalVoxelToPosition(chunkCoord, {x, 0, z});
+				int index = x + z * CHUNK_SIZE;
+				chunkHeightMap[index] = GetTerrainShapeHeight({position.x, position.z});
+			}
+		}
+
+		return chunkHeightMap;
+	}
+
+	Chunk Generation::GenerateChunk(const glm::ivec3& chunkCoord, const std::vector<float>& heightMap) {
 		Chunk chunk = Chunk(chunkCoord);
 
 		for (int x = 0; x < CHUNK_SIZE; ++x) {
 			for (int z = 0; z < CHUNK_SIZE; ++z) {
 				glm::ivec3 localVoxelXZ = {x, 0, z};
 				glm::vec3 position = ChunkHelper::LocalVoxelToPosition(chunkCoord, localVoxelXZ);
-				const float terrainHeight = GetTerrainShapeHeight({position.x, position.z});
+				int index = x + z * CHUNK_SIZE;
+				const float terrainHeight = heightMap[index];
 
 				for (int y = 0; y < CHUNK_SIZE; ++y) {
 					position.y += WORLD_VOXEL_SIZE;

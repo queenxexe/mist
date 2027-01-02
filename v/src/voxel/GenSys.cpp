@@ -10,7 +10,7 @@ namespace V {
 		continentalness.noise.octaves = 1;
 		continentalness.noise.lacunarity = 0.4f;
 		continentalness.noise.persistence = 0.6f;
-		continentalness.noise.scale = 0.0008f;
+		continentalness.noise.scale = 0.00008f;
 		continentalness.spline.points = { 
 			15,
 			-11,
@@ -77,13 +77,13 @@ namespace V {
 		caves.octaves = 1;
 		caves.lacunarity = 1.0f;
 		caves.persistence = 1.0f;
-		caves.scale = 0.0005f;
+		caves.scale = 0.1f;
 		Noise tunnels;
 		tunnels.seed = 128;
-		tunnels.octaves = 1;
-		tunnels.lacunarity = 1.0f;
-		tunnels.persistence = 1.0f;
-		tunnels.scale = 0.0002f;
+		tunnels.octaves = 2;
+		tunnels.lacunarity = 4.0f;
+		tunnels.persistence = 0.8f;
+		tunnels.scale = 1.0f;
 
 		GenerationSettings genSettings;
 		genSettings.shape = TerrainShape(
@@ -255,30 +255,46 @@ namespace V {
 		}
 	}
 
-	void GenSys::LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius) {
-		glm::ivec3 coord = ChunkHelper::PositionToChunk(position);
-		for (int x = coord.x - chunkRadius; x < coord.x + chunkRadius; ++x) {
-			for (int y = coord.y - chunkRadius; y < coord.y + chunkRadius; ++y) {
-				for (int z = coord.z - chunkRadius; z < coord.z + chunkRadius; ++z) {
-					glm::ivec3 newCoord = glm::ivec3(x, y, z);
+	std::shared_future<std::vector<float>> GenSys::GetOrComputeHeightMap(const glm::ivec2& chunkXZ) {
+		std::lock_guard lock(heightMapCacheMutex);
+		if (heightMapCache.contains(chunkXZ))
+			return heightMapCache.at(chunkXZ);
 
-					std::lock_guard<std::mutex> lock(loadedChunksMutex);
+		std::shared_future<std::vector<float>> heightMap = pool.Enqueue([this, chunkXZ] {
+			return gen.GenerateChunkHeightMap(chunkXZ);
+		}).share();
+
+		heightMapCache.emplace(chunkXZ, heightMap);
+		return heightMap;
+	}
+
+	void GenSys::LoadAnyChunksAroundPosition(const glm::vec3 position, const int chunkRadius) {
+		std::vector<std::future<void>> chunkJobs;
+		glm::ivec3 coord = ChunkHelper::PositionToChunk(position);
+
+		for (int x = coord.x - chunkRadius; x < coord.x + chunkRadius; ++x) {
+			for (int z = coord.z - chunkRadius; z < coord.z + chunkRadius; ++z) {
+				glm::ivec2 newXZ = {x,z};
+				
+				auto heightMap = GetOrComputeHeightMap(newXZ);
+				for (int y = coord.y - chunkRadius; y < coord.y + chunkRadius; ++y) {
+					const glm::ivec3 newCoord = {x,y,z};
+					std::lock_guard lock(loadedChunksMutex);
 					if (loadedChunks.contains(newCoord))
 						continue;
 
-					chunkGenThreads.emplace_back([this, newCoord] {
-						Chunk newChunk = gen.GenerateChunk(newCoord);
-
-						std::lock_guard<std::mutex> lock(loadedChunksMutex);
+					chunkJobs.push_back(pool.Enqueue([this, newCoord, heightMap] {
+						const auto& heightMapValue = heightMap.get();
+						Chunk newChunk = gen.GenerateChunk(newCoord, heightMapValue);
+						std::lock_guard lock(loadedChunksMutex);
 						loadedChunks.emplace(newCoord, std::move(newChunk));
-					});
+					}));
 				}
 			}
 		}
 
-		for (std::thread& t : chunkGenThreads)
-			t.join();
-		chunkGenThreads.clear();
+		for (std::future<void>& j : chunkJobs)
+			j.get();
 	}
 
 	bool GenSys::TryUpdateChunk(const glm::ivec3 chunkCoord) {
